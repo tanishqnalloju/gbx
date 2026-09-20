@@ -2,7 +2,7 @@
 name = "gbx"
 version = "0.1.0"
 edition = "2021"
-description = "gbx — terminal coding agent (phase-1 scaffold)"
+description = "gbx — ACP hub + skill federation + harness/Jev orchestration"
 license = "MIT"
 readme = "README.md"
 
@@ -19,7 +19,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 thiserror = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util", "sync", "time"] }
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
