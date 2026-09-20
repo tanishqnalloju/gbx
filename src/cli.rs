@@ -4,54 +4,47 @@ use clap::{Parser, Subcommand, ValueEnum};
 use crate::sandbox::SandboxMode;
 
 #[derive(Debug, Clone, Parser)]
-#[command(name = "gbx", version, about = "gbx — terminal coding agent")]
+#[command(
+    name = "gbx",
+    version,
+    about = "gbx — ACP hub + skill federation + YAML harnesses / Jev gates"
+)]
 pub struct Cli {
-    /// Non-interactive prompt (stub run)
     #[arg(short = 'p', long = "prompt")]
     pub prompt: Option<String>,
-
-    /// Session/permission mode name
     #[arg(long)]
     pub mode: Option<String>,
-
-    /// Harness name (default from config: auto-router)
     #[arg(long)]
     pub harness: Option<String>,
-
-    /// Approve all tool calls without asking
     #[arg(long)]
     pub always_approve: bool,
-
-    /// Sandbox policy
     #[arg(long, value_enum, default_value_t = SandboxMode::Workspace)]
     pub sandbox: SandboxMode,
-
-    /// Output format
     #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
     pub output_format: OutputFormat,
-
     #[command(subcommand)]
     pub command: Option<Commands>,
 }
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum Commands {
-    /// Agent protocol / stdio
+    /// Connect to Codex / Claude / Grok over Agent Client Protocol (ACP)
+    Acp {
+        #[command(subcommand)]
+        command: AcpCommands,
+    },
+    /// Import and list skills from Codex / Claude / Grok / Cursor marketplaces
+    Skills {
+        #[command(subcommand)]
+        command: SkillsCommands,
+    },
+    /// Agent protocol / stdio (legacy alias)
     Agent {
         #[command(subcommand)]
         command: AgentCommands,
     },
-    /// List or show modes
-    Modes {
-        /// Optional mode name to show
-        name: Option<String>,
-    },
-    /// List or show harnesses
-    Harnesses {
-        /// Optional harness name to show
-        name: Option<String>,
-    },
-    /// Jev / TypeSafe System One utilities
+    Modes { name: Option<String> },
+    Harnesses { name: Option<String> },
     Jev {
         #[command(subcommand)]
         command: JevCommands,
@@ -59,14 +52,39 @@ pub enum Commands {
 }
 
 #[derive(Debug, Clone, Subcommand)]
+pub enum AcpCommands {
+    /// Show configured backends and whether binaries resolve
+    List,
+    /// Check npx/node/grok and env key presence (never prints secrets)
+    Doctor,
+    /// Spawn backend, run initialize handshake, print capabilities
+    Connect {
+        backend: String,
+        #[arg(long)]
+        prompt: Option<String>,
+        #[arg(long)]
+        always_approve: bool,
+    },
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum SkillsCommands {
+    List,
+    Import {
+        path_or_url: String,
+        #[arg(long)]
+        trust: bool,
+    },
+    Marketplaces,
+}
+
+#[derive(Debug, Clone, Subcommand)]
 pub enum AgentCommands {
-    /// Stdio ACP-style loop (stub)
     Stdio,
 }
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum JevCommands {
-    /// Report typesafe CLI / API key presence (never prints secrets)
     Doctor,
 }
 
