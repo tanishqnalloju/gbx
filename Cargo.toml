@@ -1,0 +1,32 @@
+[package]
+name = "gbx"
+version = "0.1.0"
+edition = "2021"
+description = "gbx — terminal coding agent (phase-1 scaffold)"
+license = "MIT"
+readme = "README.md"
+
+[[bin]]
+name = "gbx"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+dirs = "5"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+thiserror = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "io-util"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+# Pin for rustc 1.85 (box toolchain); newer idna needs 1.86+
+url = "=2.5.4"
+idna = "=1.0.3"
+
+[dev-dependencies]
+tempfile = "3"
