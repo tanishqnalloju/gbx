@@ -1,0 +1,27 @@
+{
+  "name": "tool_gate",
+  "version": "1.0.0",
+  "description": "Gate individual tool calls: allow, ask, or deny",
+  "questions": [
+    {
+      "id": "action",
+      "kind": "choice",
+      "prompt": "Should this tool call be allowed, asked about, or denied?",
+      "options": [
+        "allow",
+        "ask",
+        "deny"
+      ]
+    },
+    {
+      "id": "destructive",
+      "kind": "noul",
+      "prompt": "Is this tool call potentially destructive?"
+    },
+    {
+      "id": "in_scope",
+      "kind": "noul",
+      "prompt": "Is this tool call in scope for the current task/mode?"
+    }
+  ]
+}

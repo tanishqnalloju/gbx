@@ -1,0 +1,44 @@
+{
+  "name": "router",
+  "version": "1.0.0",
+  "description": "Task router: choose harness, score complexity, plan/human gates",
+  "questions": [
+    {
+      "id": "harness",
+      "kind": "choice",
+      "prompt": "Which harness should handle this task?",
+      "options": [
+        "implement",
+        "plan",
+        "explore",
+        "review",
+        "research",
+        "triage",
+        "migrate",
+        "verify",
+        "ask"
+      ]
+    },
+    {
+      "id": "complexity",
+      "kind": "score",
+      "prompt": "How complex is this task?",
+      "levels": [
+        "mechanical",
+        "contained",
+        "multi-file",
+        "high-consequence"
+      ]
+    },
+    {
+      "id": "needs_plan_first",
+      "kind": "noul",
+      "prompt": "Should we produce a plan before making changes?"
+    },
+    {
+      "id": "needs_human_gate",
+      "kind": "noul",
+      "prompt": "Should a human approve before proceeding?"
+    }
+  ]
+}

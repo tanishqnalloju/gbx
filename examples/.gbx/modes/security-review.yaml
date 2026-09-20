@@ -1,0 +1,23 @@
+name: security-review
+description: Review changes for security issues; prefer ask over silent allow.
+capability: review
+tools:
+  allow:
+    - read
+    - glob
+    - grep
+    - web_fetch
+  deny:
+    - bash
+    - write
+    - edit
+permission_default: ask
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+model: null
+system_prompt_extra: |
+  Focus on authz, injection, secret leakage, and unsafe defaults.
+  Do not modify code unless explicitly asked.
+plan_required: true

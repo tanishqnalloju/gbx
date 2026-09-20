@@ -1,0 +1,37 @@
+name: root-cause
+version: "1.0.0"
+description: Diagnose a bug via explore → plan → implement with human gate.
+entry_mode: default
+model: null
+effort: high
+tools:
+  - read
+  - grep
+  - glob
+  - bash
+  - edit
+steps:
+  - kind: jev
+    name: route
+    config:
+      pack: router
+  - kind: prompt
+    name: gather_context
+    config:
+      instruction: Collect failing tests, logs, and recent diffs.
+  - kind: tool
+    name: explore
+    config:
+      tools: [read, grep, glob]
+  - kind: gate
+    name: human_confirm_hypothesis
+    config:
+      message: Confirm root-cause hypothesis before editing.
+  - kind: prompt
+    name: implement_fix
+  - kind: jev
+    name: done_check
+    config:
+      pack: done
+stop_when: done_gate.verdict == done
+sandbox: workspace

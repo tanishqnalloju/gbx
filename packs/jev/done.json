@@ -1,0 +1,32 @@
+{
+  "name": "done",
+  "version": "1.0.0",
+  "description": "Done/verify gate before closing a task",
+  "questions": [
+    {
+      "id": "goal_met",
+      "kind": "noul",
+      "prompt": "Has the stated goal been met?"
+    },
+    {
+      "id": "tests_actually_ran",
+      "kind": "noul",
+      "prompt": "Did relevant tests actually run (not just claimed)?"
+    },
+    {
+      "id": "diff_matches_plan",
+      "kind": "noul",
+      "prompt": "Does the diff match the agreed plan?"
+    },
+    {
+      "id": "verdict",
+      "kind": "choice",
+      "prompt": "Final verdict for this turn?",
+      "options": [
+        "done",
+        "continue",
+        "revert_and_replan"
+      ]
+    }
+  ]
+}
