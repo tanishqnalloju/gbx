@@ -1,0 +1,5 @@
+/target
+.gbx/sessions/
+**/.env
+**/*.pem
+**/secrets*
