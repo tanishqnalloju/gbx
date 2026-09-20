@@ -1,12 +1,13 @@
-//! gbx — terminal coding agent CLI (phase-1 scaffold).
+//! gbx — ACP hub + skill federation + harness/Jev orchestration.
 
 use anyhow::Result;
 use clap::Parser;
-use gbx::cli::{Cli, Commands, AgentCommands, JevCommands};
+use gbx::cli::{AcpCommands, AgentCommands, Cli, Commands, JevCommands, SkillsCommands};
 use gbx::config::Config;
+use gbx::harness;
 use gbx::jev::doctor::run_doctor;
 use gbx::modes;
-use gbx::harness;
+use gbx::{acp, skills};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -21,25 +22,41 @@ async fn main() -> Result<()> {
     let config = Config::load()?;
 
     match cli.command {
+        Some(Commands::Acp { command }) => match command {
+            AcpCommands::List => acp::commands::list(&config)?,
+            AcpCommands::Doctor => acp::commands::doctor(&config)?,
+            AcpCommands::Connect { backend, prompt, always_approve } => {
+                acp::commands::connect(
+                    &config,
+                    &backend,
+                    prompt.as_deref(),
+                    always_approve || cli.always_approve,
+                )
+                .await?;
+            }
+        },
+        Some(Commands::Skills { command }) => match command {
+            SkillsCommands::List => skills::commands::list()?,
+            SkillsCommands::Import { path_or_url, trust } => {
+                skills::commands::import(&path_or_url, trust)?;
+            }
+            SkillsCommands::Marketplaces => skills::commands::marketplaces()?,
+        },
         Some(Commands::Agent { command }) => match command {
             AgentCommands::Stdio => {
-                println!("agent stdio: stub (ACP/stdio loop not implemented in phase-1)");
+                println!("agent stdio: prefer `gbx acp connect <codex|claude|grok>`");
             }
         },
         Some(Commands::Modes { name }) => {
             modes::list_or_show(&config, name.as_deref())?;
-        },
+        }
         Some(Commands::Harnesses { name }) => {
             harness::list_or_show(&config, name.as_deref())?;
-        },
-        Some(Commands::Jev { command }) => match command {
-            JevCommands::Doctor => {
-                run_doctor(&config)?;
-            }
-        },
-        None => {
-            run_interactive_stub(&cli, &config).await?;
         }
+        Some(Commands::Jev { command }) => match command {
+            JevCommands::Doctor => run_doctor(&config)?,
+        },
+        None => run_interactive_stub(&cli, &config).await?,
     }
 
     Ok(())
@@ -47,13 +64,10 @@ async fn main() -> Result<()> {
 
 async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
     let mode = cli.mode.as_deref().unwrap_or("default");
-    let harness_name = cli
-        .harness
-        .as_deref()
-        .unwrap_or(config.default_harness.as_str());
+    let harness_name = cli.harness.as_deref().unwrap_or(config.default_harness.as_str());
     let prompt = cli.prompt.as_deref();
 
-    println!("gbx phase-1 scaffold");
+    println!("gbx — ACP hub + skills + harness/Jev");
     println!("  mode:          {mode}");
     println!("  harness:       {harness_name}");
     println!("  always-approve:{}", cli.always_approve);
@@ -61,9 +75,9 @@ async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
     println!("  output-format: {:?}", cli.output_format);
     if let Some(p) = prompt {
         println!("  prompt:        {p}");
-        println!("(interactive loop stub — model/harness execution not wired yet)");
+        println!("(harness execution stub — use `gbx acp connect` for live backends)");
     } else {
-        println!("(no -p prompt; interactive TUI stub — use -p \"...\" for non-interactive stub)");
+        println!("Try: gbx acp doctor | gbx skills marketplaces | gbx --help");
     }
     Ok(())
 }

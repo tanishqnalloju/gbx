@@ -1,38 +1,88 @@
 # gbx
 
-**gbx** is a terminal coding agent (phase-1 scaffold). Single Rust binary. Shape only — execution engine, real sandbox, full TUI, and ACP are stubs.
+**gbx** is a local Rust CLI/harness that:
 
-## Four layers
+1. **Connects over ACP** to Codex, Claude Code, and Grok as coding-agent backends
+2. **Imports skills** from Codex, Claude, Grok Build, and Cursor official layouts / marketplaces
+3. **Owns** custom YAML harnesses, modes, and Jev gates for orchestration
 
-Keep these separate. Do not collapse them into one “agent” blob.
+It is **not** a standalone Codex / Claude / Grok Build clone. Backends stay upstream; gbx is the hub.
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  gbx CLI                                                │
+│  ┌─────────────┐  ┌──────────────┐  ┌────────────────┐ │
+│  │ ACP client  │  │ Skills store │  │ Harness / Mode │ │
+│  │ (stdio RPC) │  │ ~/.gbx/skills│  │ + Jev gates    │ │
+│  └──────┬──────┘  └──────────────┘  └───────┬────────┘ │
+└─────────┼───────────────────────────────────┼──────────┘
+          │ initialize → session/new → prompt │
+          ▼                                   ▼
+   Codex / Claude / Grok              TypeSafe System One
+   (@…/codex-acp, @…/claude-agent-acp, `grok agent stdio`)
+```
+
+### Four orchestration layers
+
+Keep these separate. Do not collapse them into one "agent" blob.
 
 | Layer | Role | Config |
 |-------|------|--------|
-| **Model** | OpenAI-compatible client (default xAI Grok). Generates plans, code, and tool arguments. | `model` / `model_base_url` in config; `XAI_API_KEY` or `OPENAI_API_KEY` |
+| **Model** | Optional OpenAI-compatible client (default xAI Grok) for local stubs / harness steps. Prefer ACP backends for real coding agents. | `model` / `model_base_url`; `XAI_API_KEY` |
 | **Harness** | Pluggable agent loop (steps: jev, prompt, tool, subagent, parallel, gate, human). | `.gbx/harnesses/` and `~/.gbx/harnesses/` YAML |
 | **Mode** | Session permission / capability envelope (ask, plan, implement, review, research). | `.gbx/modes/` YAML |
-| **Jev** | Typed questions (noul / choice / score) over a state document via TypeSafe System One. **Never** used to generate text, patches, or tool args. | packs in `packs/jev/`; thresholds in config |
+| **Jev** | Typed questions (noul / choice / score) via TypeSafe System One. **Never** used to generate text, patches, or tool args. | `packs/jev/`; thresholds in config |
 
-### Modes vs harnesses vs Jev
+- **Mode** → *what am I allowed to do?*
+- **Harness** → *what loop do I run?*
+- **Jev** → *typed policy questions* (router, tool gate, done). Thresholds live in **gbx**.
 
-- **Mode** answers: *what am I allowed to do in this session?* (tools allow/deny, permission default, whether a plan is required, which Jev gates run).
-- **Harness** answers: *what loop do I run?* (ordered steps, stop condition, sandbox hint, optional model/effort).
-- **Jev** answers: *typed policy questions* (which harness, allow this tool?, are we done?). Thresholds (`noul_allow`, `noul_deny`, `choice_confidence_min`) live in **gbx**, not in the TypeSafe service.
+## ACP backends
 
-Default harness: `auto-router`. Default thresholds: `noul_allow >= 0.85`, `noul_deny >= 0.85`, `choice_confidence_min = 0.6`.
+gbx speaks **Agent Client Protocol** over stdio (JSON-RPC 2.0, newline-delimited). Lifecycle:
 
-## Jev / TypeSafe
+`initialize` (protocolVersion 1) → optional `authenticate` → `session/new` | `session/load` → `session/prompt` → handle `session/update` notifications → `session/cancel`
 
-1. Prefer local `typesafe` CLI.
-2. Else HTTP `POST https://api.typesafe.ai/v1/systemone` with `TYPESAFE_API_KEY`.
-3. If neither is available: **conservative plan+ask defaults**, warn once, do not crash.
-4. State/question payloads go under `$TMPDIR`. Never print or commit secrets.
+Reverse-RPC (`fs/*`, `terminal/*`, `session/request_permission`) is stubbed: log + deny by default, or simple allow with `--always-approve`.
 
-Jev is required (stubbed with policy + mocks in phase-1) for:
+| Backend | Launch | Credentials (never printed by doctor) |
+|---------|--------|----------------------------------------|
+| **codex** | `npx -y @agentclientprotocol/codex-acp` | `CODEX_API_KEY` / `OPENAI_API_KEY`, optional `CODEX_PATH` |
+| **claude** | `npx -y @agentclientprotocol/claude-agent-acp` | `ANTHROPIC_API_KEY`, optional `CLAUDE_CODE_EXECUTABLE` |
+| **grok** | `grok agent stdio` `[--always-approve]` `[--no-auto-update]` | `XAI_API_KEY` or `grok login` |
 
-- Task router
-- Tool gate
-- Done / verify gate (optional prompt screen)
+Verified npm names (2026): `@agentclientprotocol/codex-acp`, `@agentclientprotocol/claude-agent-acp`. If a mirror uses a different scope, override `command` / `args` in config.
+
+```bash
+gbx acp list
+gbx acp doctor          # presence only — no secret values
+gbx acp connect codex
+gbx acp connect grok --prompt "summarize this repo"
+```
+
+## Skills federation
+
+Normalized `Skill` records (name, source, SKILL.md frontmatter/body, origin, license, trust flags). Importers parse real on-disk layouts:
+
+| Source | Paths |
+|--------|-------|
+| agentskills | canonical `SKILL.md` |
+| Codex | `.agents/skills`, plugins, `marketplace.json` |
+| Claude | `.claude/skills`, `.claude-plugin/plugin.json` |
+| Grok | `.grok/skills`, `.grok-plugin/marketplace.json` |
+| Cursor | `.cursor/skills`, `.cursor-plugin/` |
+
+Imported under `~/.gbx/skills/<source>/<name>/`. Scripts / hooks / MCP stay **disabled** unless you pass `--trust`.
+
+```bash
+gbx skills marketplaces   # official catalog URLs
+gbx skills import ./path/to/skill [--trust]
+gbx skills list
+```
+
+Remote HTTP install of full catalogs is stubbed (TODO); clone locally then import.
 
 ## CLI
 
@@ -40,15 +90,15 @@ Jev is required (stubbed with policy + mocks in phase-1) for:
 cargo build --release
 ./target/release/gbx --help
 
-gbx -p "fix the flaky test" --mode security-review --harness root-cause
-gbx --sandbox workspace --output-format text
-gbx --always-approve -p "…"
+gbx acp doctor
+gbx acp connect claude
+gbx skills marketplaces
+gbx skills import examples/skills/demo-skill
 
-gbx agent stdio          # ACP/stdio stub
-gbx modes                # list modes
-gbx modes security-review
+gbx -p "fix the flaky test" --mode security-review --harness root-cause
+gbx modes
 gbx harnesses
-gbx jev doctor           # typesafe CLI / env key presence (no secrets printed)
+gbx jev doctor
 ```
 
 ## Config
@@ -64,33 +114,48 @@ model = "grok-4"
 noul_allow = 0.85
 noul_deny = 0.85
 choice_confidence_min = 0.6
+
+[acp.backends.codex]
+enabled = true
+command = "npx"
+args = ["-y", "@agentclientprotocol/codex-acp"]
+
+[acp.backends.claude]
+enabled = true
+command = "npx"
+args = ["-y", "@agentclientprotocol/claude-agent-acp"]
+
+[acp.backends.grok]
+enabled = true
+command = "grok"
+args = ["agent", "stdio"]
+# always_approve = true
+# no_auto_update = true
 ```
 
 ## Layout
 
 ```
-src/main.rs, lib.rs, cli.rs, config.rs, session.rs
-src/model/          # OpenAI-compatible stub
-src/tools/          # read write edit glob grep bash web_fetch todo subagent stubs
-src/permission.rs, sandbox.rs
-src/jev/            # typesafe CLI → HTTP; packs; doctor
-src/policy/         # router, tool_gate, done_gate
-src/modes/, harness/
-src/tui/, acp/      # empty stubs
-packs/jev/          # router.json, tool_gate.json, done.json
-examples/.gbx/modes/security-review.yaml
-examples/.gbx/harnesses/root-cause.yaml
-tests/              # mocked policy fixtures
+src/acp/            # JSON-RPC client, reverse-RPC stubs, backends, doctor
+src/acp/backends/   # codex, claude, grok
+src/skills/         # Skill record, frontmatter, importers, store, marketplaces
+src/harness/, modes/, jev/, policy/
+packs/jev/
+examples/.gbx/…
+examples/skills/demo-skill/
 ```
 
-## Out of scope (phase-1)
+Official ACP Rust crates (`agent-client-protocol`) need rustc ≥ 1.88; this tree targets **rustc 1.85** with a hand-rolled minimal client (`url`/`idna` pinned accordingly).
 
-Full TUI, full harness execution engine, real sandbox, ACP, real model streaming — stubs + types + docs only.
+## Out of scope (current)
+
+Full TUI, live marketplace HTTP install of all catalogs, full harness execution engine, real permission UI.
 
 ## Develop
 
 ```bash
 cargo build
 cargo test
-cargo run -- jev doctor
+cargo run -- acp doctor
+cargo run -- skills marketplaces
 ```
