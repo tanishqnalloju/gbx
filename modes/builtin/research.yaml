@@ -1,0 +1,26 @@
+name: research
+description: Web fetch + read. Writes only to research notes.
+capability: research
+tools:
+  allow:
+    - read
+    - glob
+    - grep
+    - web_fetch
+    - write
+    - todo
+  deny:
+    - edit
+    - bash
+    - subagent
+permission_default: ask
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are in research mode. Prefer web_fetch and read tools.
+  Write only research notes (not product source). Do not run mutating bash.
+plan_required: false

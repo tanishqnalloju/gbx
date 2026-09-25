@@ -7,7 +7,12 @@ use serde::{Deserialize, Serialize};
 pub enum PermissionDefault {
     #[default]
     Ask,
-    Allow,
+    /// Auto-allow routine tools; dangerous tools still ask (future Jev tool-gate).
+    #[serde(alias = "allow")]
+    Auto,
+    /// Skip interactive prompts; deny rules and sandbox still apply.
+    #[serde(alias = "always-approve")]
+    AlwaysApprove,
     Deny,
 }
 
@@ -22,6 +27,9 @@ impl PermissionState {
         if self.always_approve {
             return true;
         }
-        matches!(self.default, PermissionDefault::Allow)
+        matches!(
+            self.default,
+            PermissionDefault::Auto | PermissionDefault::AlwaysApprove
+        )
     }
 }

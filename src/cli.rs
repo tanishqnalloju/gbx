@@ -43,6 +43,8 @@ pub enum Commands {
         #[command(subcommand)]
         command: AgentCommands,
     },
+    /// List built-in / project modes, or show one by name
+    #[command(visible_alias = "mode")]
     Modes { name: Option<String> },
     Harnesses { name: Option<String> },
     Jev {

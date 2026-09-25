@@ -1,0 +1,26 @@
+name: implement
+description: Default full-tools mode. Subject to permission prompts and future Jev tool gate.
+capability: implement
+tools:
+  allow:
+    - read
+    - write
+    - edit
+    - glob
+    - grep
+    - bash
+    - web_fetch
+    - todo
+    - subagent
+  deny: []
+permission_default: ask
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are in implement mode. Use the full tool set to complete the task.
+  Respect permission prompts and deny rules.
+plan_required: false
