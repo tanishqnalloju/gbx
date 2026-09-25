@@ -1,0 +1,27 @@
+name: plan
+description: Read/search; write only session plan.md. Product writes and mutating bash blocked until plan approved.
+capability: plan
+tools:
+  allow:
+    - read
+    - glob
+    - grep
+    - web_fetch
+    - write
+    - todo
+  deny:
+    - edit
+    - bash
+    - subagent
+permission_default: ask
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are in plan mode. Explore the codebase and produce a plan.
+  The only allowed write is the session plan.md (or equivalent plan artifact).
+  Do not edit product source or run mutating bash until the plan is approved.
+plan_required: true

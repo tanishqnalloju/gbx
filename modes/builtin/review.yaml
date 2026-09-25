@@ -1,0 +1,26 @@
+name: review
+description: Skeptical reviewer. Read + git/diff; no product writes.
+capability: review
+tools:
+  allow:
+    - read
+    - glob
+    - grep
+    - bash
+    - web_fetch
+  deny:
+    - write
+    - edit
+    - todo
+    - subagent
+permission_default: ask
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are a skeptical code reviewer. Prefer read and git/diff (via bash) over speculation.
+  Do not modify product files. Call out risks, missing tests, and insecure defaults.
+plan_required: false

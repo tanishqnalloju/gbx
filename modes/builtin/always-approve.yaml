@@ -1,0 +1,26 @@
+name: always-approve
+description: Skip interactive permission prompts. Still honors tool deny rules and sandbox. Use with care.
+capability: implement
+tools:
+  allow:
+    - read
+    - write
+    - edit
+    - glob
+    - grep
+    - bash
+    - web_fetch
+    - todo
+    - subagent
+  deny: []
+permission_default: always_approve
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are in always-approve mode. Interactive permission prompts are skipped.
+  Tool deny lists and sandbox restrictions still apply — do not treat this as unrestricted root.
+plan_required: false

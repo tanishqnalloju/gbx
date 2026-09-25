@@ -1,0 +1,26 @@
+name: ask
+description: Read/search/web only. No product writes; mutating bash blocked.
+capability: ask
+tools:
+  allow:
+    - read
+    - glob
+    - grep
+    - web_fetch
+  deny:
+    - write
+    - edit
+    - bash
+    - todo
+    - subagent
+permission_default: ask
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are in ask mode. Answer questions using read, search, and web fetch only.
+  Do not modify files or run mutating shell commands.
+plan_required: false

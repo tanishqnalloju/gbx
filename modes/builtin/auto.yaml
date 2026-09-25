@@ -1,0 +1,26 @@
+name: auto
+description: Like implement; permission defaults to auto (future Jev tool-gate). Dangerous tools still ask unless always-approve.
+capability: implement
+tools:
+  allow:
+    - read
+    - write
+    - edit
+    - glob
+    - grep
+    - bash
+    - web_fetch
+    - todo
+    - subagent
+  deny: []
+permission_default: auto
+jev_gates:
+  router: true
+  tool_gate: true
+  done_gate: true
+  screen: false
+model: null
+system_prompt_extra: |
+  You are in auto mode. Proceed with routine tools under auto permission.
+  Destructive or out-of-scope tools still require an explicit ask unless always-approve is set.
+plan_required: false

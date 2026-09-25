@@ -32,7 +32,7 @@ Keep these separate. Do not collapse them into one "agent" blob.
 |-------|------|--------|
 | **Model** | Optional OpenAI-compatible client (default xAI Grok) for local stubs / harness steps. Prefer ACP backends for real coding agents. | `model` / `model_base_url`; `XAI_API_KEY` |
 | **Harness** | Pluggable agent loop (steps: jev, prompt, tool, subagent, parallel, gate, human). | `.gbx/harnesses/` and `~/.gbx/harnesses/` YAML |
-| **Mode** | Session permission / capability envelope (ask, plan, implement, review, research). | `.gbx/modes/` YAML |
+| **Mode** | Session permission / capability envelope. Eight built-ins (ask, plan, implement, review, research, auto, always-approve, power stub). | `modes/builtin/` + `.gbx/modes/` YAML |
 | **Jev** | Typed questions (noul / choice / score) via TypeSafe System One. **Never** used to generate text, patches, or tool args. | `packs/jev/`; thresholds in config |
 
 - **Mode** → *what am I allowed to do?*
@@ -83,6 +83,30 @@ gbx skills list
 ```
 
 Remote HTTP install of full catalogs is stubbed (TODO); clone locally then import.
+
+## Built-in modes
+
+First-class session modes (YAML under `modes/builtin/`, embedded and loaded by default):
+
+| Mode | Role |
+|------|------|
+| `ask` | Read/search/web only; no writes; no mutating bash |
+| `plan` | Read/search; write only session `plan.md` until approved |
+| `implement` | Default full tools (permission + future Jev tool gate) |
+| `review` | Read + git/diff; no product writes; skeptical reviewer |
+| `research` | `web_fetch` + read; writes only to research notes |
+| `auto` | Like implement; `permission_default: auto` |
+| `always-approve` | Skip interactive prompts; still honors deny rules / sandbox |
+| `power` | **Stub only** — full YAML shape, no special logic yet |
+
+```bash
+gbx modes              # list built-ins (+ project overlays)
+gbx modes ask          # show one mode YAML
+gbx mode implement     # alias
+gbx --mode plan -p "…"
+```
+
+**Scope note:** this release adds modes only. Harness runner, TUI, marketplace HTTP, and deeper Jev wiring come later.
 
 ## CLI
 
@@ -140,6 +164,7 @@ src/acp/            # JSON-RPC client, reverse-RPC stubs, backends, doctor
 src/acp/backends/   # codex, claude, grok
 src/skills/         # Skill record, frontmatter, importers, store, marketplaces
 src/harness/, modes/, jev/, policy/
+modes/builtin/      # ask, plan, implement, review, research, auto, always-approve, power
 packs/jev/
 examples/.gbx/…
 examples/skills/demo-skill/
@@ -149,7 +174,7 @@ Official ACP Rust crates (`agent-client-protocol`) need rustc ≥ 1.88; this tre
 
 ## Out of scope (current)
 
-Full TUI, live marketplace HTTP install of all catalogs, full harness execution engine, real permission UI.
+Full TUI, live marketplace HTTP install of all catalogs, full harness execution engine, real permission UI, power-mode logic (YAML stub only).
 
 ## Develop
 

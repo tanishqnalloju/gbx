@@ -63,12 +63,15 @@ async fn main() -> Result<()> {
 }
 
 async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
-    let mode = cli.mode.as_deref().unwrap_or("default");
+    let mode_name = cli.mode.as_deref().unwrap_or("implement");
+    let mode = modes::resolve_mode(config, mode_name)?;
     let harness_name = cli.harness.as_deref().unwrap_or(config.default_harness.as_str());
     let prompt = cli.prompt.as_deref();
 
     println!("gbx — ACP hub + skills + harness/Jev");
-    println!("  mode:          {mode}");
+    println!("  mode:          {} ({})", mode.name, mode.description);
+    println!("  capability:    {:?}", mode.capability);
+    println!("  permission:    {:?}", mode.permission_default);
     println!("  harness:       {harness_name}");
     println!("  always-approve:{}", cli.always_approve);
     println!("  sandbox:       {:?}", cli.sandbox);
@@ -77,7 +80,7 @@ async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
         println!("  prompt:        {p}");
         println!("(harness execution stub — use `gbx acp connect` for live backends)");
     } else {
-        println!("Try: gbx acp doctor | gbx skills marketplaces | gbx --help");
+        println!("Try: gbx modes | gbx acp doctor | gbx --help");
     }
     Ok(())
 }
