@@ -90,6 +90,7 @@ pub fn effective_backend_config(config: &Config, id: &str) -> AcpBackendConfig {
             cwd: overlay.cwd.clone().or(defaults.cwd),
             always_approve: overlay.always_approve.or(defaults.always_approve),
             no_auto_update: overlay.no_auto_update.or(defaults.no_auto_update),
+            model: overlay.model.clone().or(defaults.model),
         }
     } else {
         defaults
@@ -98,4 +99,18 @@ pub fn effective_backend_config(config: &Config, id: &str) -> AcpBackendConfig {
 
 pub fn empty_env() -> HashMap<String, String> {
     HashMap::new()
+}
+
+/// Copy process env values for `keys` into `env` when set (never log values).
+pub fn forward_env_keys(env: &mut HashMap<String, String>, keys: &[&str]) {
+    for k in keys {
+        if env.contains_key(*k) {
+            continue;
+        }
+        if let Ok(v) = std::env::var(k) {
+            if !v.is_empty() {
+                env.insert((*k).to_string(), v);
+            }
+        }
+    }
 }

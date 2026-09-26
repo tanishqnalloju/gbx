@@ -30,7 +30,9 @@ struct PendingReq {
     id: u64,
     method: String,
     params: Option<Value>,
-    reply: oneshot::Sender<Result<JsonRpcResponse>>,
+    /// When true, write a JSON-RPC notification (no id) and don't wait.
+    notification: bool,
+    reply: Option<oneshot::Sender<Result<JsonRpcResponse>>>,
 }
 
 /// Connected ACP session over agent stdio.
@@ -105,6 +107,25 @@ impl AcpSession {
                 tokio::select! {
                     biased;
                     Some(pending_req) = req_rx.recv() => {
+                        if pending_req.notification {
+                            let msg = super::protocol::JsonRpcNotification {
+                                jsonrpc: "2.0".into(),
+                                method: pending_req.method,
+                                params: pending_req.params,
+                            };
+                            match serde_json::to_string(&msg) {
+                                Ok(line) => {
+                                    if stdin.write_all(line.as_bytes()).await.is_err()
+                                        || stdin.write_all(b"\n").await.is_err()
+                                        || stdin.flush().await.is_err()
+                                    {
+                                        break;
+                                    }
+                                }
+                                Err(e) => warn!(error = %e, "serialize notification"),
+                            }
+                            continue;
+                        }
                         let msg = JsonRpcRequest::new(
                             pending_req.id,
                             pending_req.method,
@@ -116,13 +137,19 @@ impl AcpSession {
                                     || stdin.write_all(b"\n").await.is_err()
                                     || stdin.flush().await.is_err()
                                 {
-                                    let _ = pending_req.reply.send(Err(anyhow!("stdin closed")));
+                                    if let Some(reply) = pending_req.reply {
+                                        let _ = reply.send(Err(anyhow!("stdin closed")));
+                                    }
                                     break;
                                 }
-                                pending.insert(pending_req.id, pending_req.reply);
+                                if let Some(reply) = pending_req.reply {
+                                    pending.insert(pending_req.id, reply);
+                                }
                             }
                             Err(e) => {
-                                let _ = pending_req.reply.send(Err(e.into()));
+                                if let Some(reply) = pending_req.reply {
+                                    let _ = reply.send(Err(e.into()));
+                                }
                             }
                         }
                     }
@@ -178,7 +205,8 @@ impl AcpSession {
                 id,
                 method: method.into(),
                 params,
-                reply: tx,
+                notification: false,
+                reply: Some(tx),
             })
             .map_err(|_| anyhow!("ACP session closed"))?;
         let resp = rx.await.map_err(|_| anyhow!("ACP response dropped"))??;
@@ -189,6 +217,8 @@ impl AcpSession {
     }
 
     pub async fn initialize(&self) -> Result<InitializeResult> {
+        let read = self.allow_policy.allows_fs_read();
+        let write = self.allow_policy.allows_fs_write();
         let params = InitializeParams {
             protocol_version: PROTOCOL_VERSION,
             client_info: Some(ClientInfo {
@@ -196,7 +226,7 @@ impl AcpSession {
                 version: Some(env!("CARGO_PKG_VERSION").into()),
             }),
             client_capabilities: Some(json!({
-                "fs": { "readTextFile": false, "writeTextFile": false },
+                "fs": { "readTextFile": read, "writeTextFile": write },
                 "terminal": false
             })),
         };
@@ -206,9 +236,57 @@ impl AcpSession {
         Ok(serde_json::from_value(result).unwrap_or_default())
     }
 
-    pub async fn authenticate(&self, method_id: &str) -> Result<Value> {
-        self.call("authenticate", Some(json!({ "methodId": method_id })))
-            .await
+    pub async fn authenticate(&self, method_id: &str, headless: bool) -> Result<Value> {
+        let mut params = json!({ "methodId": method_id });
+        if headless {
+            params["_meta"] = json!({ "headless": true });
+        }
+        self.call("authenticate", Some(params)).await
+    }
+
+    /// Pick an auth method id from initialize.authMethods given env hints.
+    pub fn pick_auth_method(auth_methods: &Value, prefer_api_key: bool) -> Option<String> {
+        let arr = auth_methods.as_array()?;
+        let mut cached = None;
+        let mut api = None;
+        for m in arr {
+            let id = m
+                .get("id")
+                .or_else(|| m.get("methodId"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let name = m
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let id_l = id.to_ascii_lowercase();
+            if id_l.contains("api_key")
+                || id_l.contains("api-key")
+                || name.contains("api")
+                || id_l == "xai.api_key"
+            {
+                api = Some(id.to_string());
+            }
+            if id_l.contains("cached") || name.contains("cached") || id_l == "cached_token" {
+                cached = Some(id.to_string());
+            }
+        }
+        if prefer_api_key {
+            api.or(cached).or_else(|| {
+                arr.first()
+                    .and_then(|m| m.get("id").or_else(|| m.get("methodId")))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+            })
+        } else {
+            cached.or(api).or_else(|| {
+                arr.first()
+                    .and_then(|m| m.get("id").or_else(|| m.get("methodId")))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+            })
+        }
     }
 
     pub async fn session_new(&self, cwd: Option<&str>) -> Result<SessionNewResult> {
@@ -236,20 +314,21 @@ impl AcpSession {
             .await
     }
 
-    pub async fn session_cancel(&self, session_id: &str) -> Result<Value> {
+    pub async fn session_cancel(&self, session_id: &str) -> Result<()> {
+        // ACP v1: session/cancel is a notification (no id / no response).
         let params = SessionCancelParams {
             session_id: session_id.into(),
         };
-        match self
-            .call("session/cancel", Some(serde_json::to_value(params)?))
-            .await
-        {
-            Ok(v) => Ok(v),
-            Err(e) => {
-                warn!(error = %e, "session/cancel failed (may be notification-only)");
-                Ok(Value::Null)
-            }
-        }
+        self.req_tx
+            .send(PendingReq {
+                id: 0,
+                method: "session/cancel".into(),
+                params: Some(serde_json::to_value(params)?),
+                notification: true,
+                reply: None,
+            })
+            .map_err(|_| anyhow!("ACP session closed"))?;
+        Ok(())
     }
 
     pub fn allow_policy(&self) -> AllowPolicy {

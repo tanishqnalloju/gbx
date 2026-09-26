@@ -45,7 +45,7 @@ gbx speaks **Agent Client Protocol** over stdio (JSON-RPC 2.0, newline-delimited
 
 `initialize` (protocolVersion 1) → optional `authenticate` → `session/new` | `session/load` → `session/prompt` → handle `session/update` notifications → `session/cancel`
 
-Reverse-RPC (`fs/*`, `terminal/*`, `session/request_permission`) is stubbed: log + deny by default, or simple allow with `--always-approve`.
+Reverse-RPC: `session/request_permission` plus cwd-scoped `fs/read_text_file` / `fs/write_text_file` under `--always-approve` (AllowMutating). Terminal stays denied. `session/cancel` is sent as a notification.
 
 | Backend | Launch | Credentials (never printed by doctor) |
 |---------|--------|----------------------------------------|
@@ -83,6 +83,23 @@ gbx skills list
 ```
 
 Remote HTTP install of full catalogs is stubbed (TODO); clone locally then import.
+
+## Model client
+
+Real HTTP client (not a stub):
+
+| Provider | Default model | Base URL | Key env |
+|----------|---------------|----------|---------|
+| `xai` (default) | `grok-4.7` | `https://api.x.ai/v1` | `XAI_API_KEY` |
+| `openai` | `gpt-4o` | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
+| `anthropic` | `claude-sonnet-4-5` | `https://api.anthropic.com` | `ANTHROPIC_API_KEY` |
+
+```bash
+gbx models
+gbx models --probe   # lists models when a key is set
+```
+
+OpenAI-compatible chat (+ optional tools) for xAI/OpenAI; Anthropic Messages API for Claude. Missing keys return an error (no silent echo stub). Coding alternative on xAI: `grok-build-0.1`.
 
 ## Built-in modes
 
@@ -131,8 +148,9 @@ Merge order: defaults → `~/.gbx/config.toml` → `.gbx/config.toml`.
 
 ```toml
 default_harness = "auto-router"
+model_provider = "xai"
 model_base_url = "https://api.x.ai/v1"
-model = "grok-4"
+model = "grok-4.7"
 
 [jev]
 noul_allow = 0.85
