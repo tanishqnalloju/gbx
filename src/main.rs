@@ -2,12 +2,12 @@
 
 use anyhow::Result;
 use clap::Parser;
-use gbx::cli::{AcpCommands, AgentCommands, Cli, Commands, JevCommands, SkillsCommands};
+use gbx::cli::{AcpCommands, AgentCommands, Cli, Commands, JevCommands, PluginsCommands, SkillsCommands};
 use gbx::config::Config;
 use gbx::harness;
 use gbx::jev::doctor::run_doctor;
 use gbx::modes;
-use gbx::{acp, model, skills};
+use gbx::{acp, model, plugins, skills};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -41,6 +41,14 @@ async fn main() -> Result<()> {
                 skills::commands::import(&path_or_url, trust)?;
             }
             SkillsCommands::Marketplaces => skills::commands::marketplaces()?,
+        },
+        Some(Commands::Plugins { command }) => match command {
+            PluginsCommands::List => plugins::commands::list()?,
+            PluginsCommands::Import { path, trust } => {
+                plugins::commands::import(&path, trust)?;
+            }
+            PluginsCommands::Show { id } => plugins::commands::show(&id)?,
+            PluginsCommands::Marketplaces => plugins::commands::marketplaces()?,
         },
         Some(Commands::Agent { command }) => match command {
             AgentCommands::Stdio => {

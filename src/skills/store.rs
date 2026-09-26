@@ -8,6 +8,11 @@ use super::frontmatter::parse_skill_md;
 use super::types::{Skill, SkillOrigin, SkillTrust};
 
 pub fn skills_root() -> Result<PathBuf> {
+    if let Ok(override_home) = std::env::var("GBX_HOME") {
+        if !override_home.is_empty() {
+            return Ok(PathBuf::from(override_home).join("skills"));
+        }
+    }
     let home = dirs::home_dir().context("HOME not set")?;
     Ok(home.join(".gbx").join("skills"))
 }
