@@ -1,0 +1,24 @@
+name: research
+version: "1.0.0"
+description: Research loop — web_fetch + read; notes only.
+entry_mode: research
+model: null
+effort: medium
+tools:
+  - read
+  - glob
+  - grep
+  - web_fetch
+  - write
+  - todo
+steps:
+  - kind: prompt
+    name: research
+    config:
+      instruction: Research the topic using web_fetch and local reads. Write findings to research notes only — not product source.
+  - kind: tool
+    name: gather
+    config:
+      tools: [web_fetch, read, grep]
+stop_when: null
+sandbox: workspace

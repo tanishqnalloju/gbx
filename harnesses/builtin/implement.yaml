@@ -1,0 +1,36 @@
+name: implement
+version: "1.0.0"
+description: Full implement loop — route → plan-or-code → done check.
+entry_mode: implement
+model: null
+effort: high
+tools:
+  - read
+  - write
+  - edit
+  - glob
+  - grep
+  - bash
+  - web_fetch
+  - todo
+steps:
+  - kind: jev
+    name: route
+    config:
+      pack: router
+      policy: router
+  - kind: prompt
+    name: implement
+    config:
+      instruction: Implement the user task. Prefer small diffs, run relevant tests, and keep changes scoped.
+  - kind: jev
+    name: done_check
+    config:
+      pack: done
+      policy: done
+    on_branches:
+      - when:
+          choice: done
+        next: __stop__
+stop_when: done_check.verdict == done
+sandbox: workspace

@@ -1,0 +1,29 @@
+name: plan-only
+version: "1.0.0"
+description: Explore and write a plan only — no product edits.
+entry_mode: plan
+model: null
+effort: high
+tools:
+  - read
+  - glob
+  - grep
+  - web_fetch
+  - write
+  - todo
+steps:
+  - kind: jev
+    name: route
+    config:
+      pack: router
+      policy: router
+  - kind: prompt
+    name: draft_plan
+    config:
+      instruction: Explore the codebase and produce a concrete plan.md. Do not edit product source.
+  - kind: gate
+    name: human_approve_plan
+    config:
+      message: Review the plan before any implementation harness runs.
+stop_when: null
+sandbox: read-only

@@ -202,7 +202,20 @@ pub fn response_line(resp: &JsonRpcResponse) -> Result<String, serde_json::Error
 mod tests {
     use super::*;
     use crate::acp::protocol::JsonRpcRequest;
+    use std::sync::Mutex;
     use tempfile::tempdir;
+
+    /// `set_current_dir` is process-global; serialize tests that touch cwd.
+    static CWD_LOCK: Mutex<()> = Mutex::new(());
+
+    fn with_temp_cwd<F: FnOnce()>(f: F) {
+        let _guard = CWD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let prev = std::env::current_dir().ok();
+        f();
+        if let Some(p) = prev {
+            let _ = std::env::set_current_dir(p);
+        }
+    }
 
     #[test]
     fn deny_permission_by_default() {
@@ -226,58 +239,68 @@ mod tests {
 
     #[test]
     fn read_under_cwd_when_allow() {
-        let dir = tempdir().unwrap();
-        let file = dir.path().join("note.txt");
-        std::fs::write(&file, "hello").unwrap();
-        let _guard = std::env::set_current_dir(dir.path());
-        // set_current_dir returns Result; ignore restore for unit test process
-        let req = JsonRpcRequest::new(
-            2,
-            "fs/read_text_file",
-            Some(json!({ "path": "note.txt" })),
-        );
-        let resp = handle_reverse_rpc(&req, AllowPolicy::Allow);
-        assert!(resp.error.is_none(), "{resp:?}");
-        assert_eq!(resp.result.unwrap()["content"], "hello");
+        with_temp_cwd(|| {
+            let dir = tempdir().unwrap();
+            let file = dir.path().join("note.txt");
+            std::fs::write(&file, "hello").unwrap();
+            std::env::set_current_dir(dir.path()).unwrap();
+            let req = JsonRpcRequest::new(
+                2,
+                "fs/read_text_file",
+                Some(json!({ "path": "note.txt" })),
+            );
+            let resp = handle_reverse_rpc(&req, AllowPolicy::Allow);
+            assert!(resp.error.is_none(), "{resp:?}");
+            assert_eq!(resp.result.unwrap()["content"], "hello");
+        });
     }
 
     #[test]
     fn write_denied_on_allow() {
-        let dir = tempdir().unwrap();
-        let _ = std::env::set_current_dir(dir.path());
-        let req = JsonRpcRequest::new(
-            3,
-            "fs/write_text_file",
-            Some(json!({ "path": "x.txt", "content": "nope" })),
-        );
-        let resp = handle_reverse_rpc(&req, AllowPolicy::Allow);
-        assert!(resp.error.is_some());
+        with_temp_cwd(|| {
+            let dir = tempdir().unwrap();
+            std::env::set_current_dir(dir.path()).unwrap();
+            let req = JsonRpcRequest::new(
+                3,
+                "fs/write_text_file",
+                Some(json!({ "path": "x.txt", "content": "nope" })),
+            );
+            let resp = handle_reverse_rpc(&req, AllowPolicy::Allow);
+            assert!(resp.error.is_some());
+        });
     }
 
     #[test]
     fn write_allowed_on_mutating() {
-        let dir = tempdir().unwrap();
-        let _ = std::env::set_current_dir(dir.path());
-        let req = JsonRpcRequest::new(
-            4,
-            "fs/write_text_file",
-            Some(json!({ "path": "x.txt", "content": "yes" })),
-        );
-        let resp = handle_reverse_rpc(&req, AllowPolicy::AllowMutating);
-        assert!(resp.error.is_none(), "{resp:?}");
-        assert_eq!(std::fs::read_to_string(dir.path().join("x.txt")).unwrap(), "yes");
+        with_temp_cwd(|| {
+            let dir = tempdir().unwrap();
+            std::env::set_current_dir(dir.path()).unwrap();
+            let req = JsonRpcRequest::new(
+                4,
+                "fs/write_text_file",
+                Some(json!({ "path": "x.txt", "content": "yes" })),
+            );
+            let resp = handle_reverse_rpc(&req, AllowPolicy::AllowMutating);
+            assert!(resp.error.is_none(), "{resp:?}");
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("x.txt")).unwrap(),
+                "yes"
+            );
+        });
     }
 
     #[test]
     fn path_escape_denied() {
-        let dir = tempdir().unwrap();
-        let _ = std::env::set_current_dir(dir.path());
-        let req = JsonRpcRequest::new(
-            5,
-            "fs/read_text_file",
-            Some(json!({ "path": "../outside.txt" })),
-        );
-        let resp = handle_reverse_rpc(&req, AllowPolicy::Allow);
-        assert!(resp.error.is_some());
+        with_temp_cwd(|| {
+            let dir = tempdir().unwrap();
+            std::env::set_current_dir(dir.path()).unwrap();
+            let req = JsonRpcRequest::new(
+                5,
+                "fs/read_text_file",
+                Some(json!({ "path": "../outside.txt" })),
+            );
+            let resp = handle_reverse_rpc(&req, AllowPolicy::Allow);
+            assert!(resp.error.is_some());
+        });
     }
 }

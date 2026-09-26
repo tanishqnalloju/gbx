@@ -4,7 +4,7 @@ use anyhow::Result;
 use clap::Parser;
 use gbx::cli::{AcpCommands, AgentCommands, Cli, Commands, JevCommands, PluginsCommands, SkillsCommands};
 use gbx::config::Config;
-use gbx::harness;
+use gbx::harness::{self, HarnessRunner, RunOptions};
 use gbx::jev::doctor::run_doctor;
 use gbx::modes;
 use gbx::{acp, model, plugins, skills};
@@ -25,7 +25,11 @@ async fn main() -> Result<()> {
         Some(Commands::Acp { command }) => match command {
             AcpCommands::List => acp::commands::list(&config)?,
             AcpCommands::Doctor => acp::commands::doctor(&config)?,
-            AcpCommands::Connect { backend, prompt, always_approve } => {
+            AcpCommands::Connect {
+                backend,
+                prompt,
+                always_approve,
+            } => {
                 acp::commands::connect(
                     &config,
                     &backend,
@@ -67,18 +71,49 @@ async fn main() -> Result<()> {
         Some(Commands::Models { probe }) => {
             model::print_models_async(&config, probe).await?;
         }
-        None => run_interactive_stub(&cli, &config).await?,
+        None => run_headless_or_help(&cli, &config).await?,
     }
 
     Ok(())
 }
 
-async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
+async fn run_headless_or_help(cli: &Cli, config: &Config) -> Result<()> {
     let mode_name = cli.mode.as_deref().unwrap_or("implement");
     let mode = modes::resolve_mode(config, mode_name)?;
-    let harness_name = cli.harness.as_deref().unwrap_or(config.default_harness.as_str());
-    let prompt = cli.prompt.as_deref();
+    let harness_name = cli
+        .harness
+        .as_deref()
+        .unwrap_or(config.default_harness.as_str());
 
+    // With -p / --prompt: run the harness engine (shared by headless + future TUI).
+    if let Some(prompt) = cli.prompt.as_deref() {
+        let h = harness::resolve_harness(config, harness_name)?;
+        println!("gbx — harness runner");
+        println!(
+            "  mode: {} ({})  permission: {:?}",
+            mode.name, mode.description, mode.permission_default
+        );
+        let mut runner = HarnessRunner::new(config.clone(), h);
+        let report = runner
+            .run(RunOptions {
+                prompt: prompt.to_string(),
+                force_skip_model: false,
+                noop_side_effects: true,
+                always_approve: cli.always_approve,
+            })
+            .await?;
+        if report.steps.iter().any(|s| {
+            matches!(
+                s.outcome,
+                gbx::harness::StepOutcome::Failed { .. }
+            )
+        }) {
+            anyhow::bail!("harness `{}` had failing steps", report.harness);
+        }
+        return Ok(());
+    }
+
+    // No prompt: status banner.
     println!("gbx — ACP hub + skills + harness/Jev");
     println!("  mode:          {} ({})", mode.name, mode.description);
     println!("  capability:    {:?}", mode.capability);
@@ -88,11 +123,10 @@ async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
     println!("  always-approve:{}", cli.always_approve);
     println!("  sandbox:       {:?}", cli.sandbox);
     println!("  output-format: {:?}", cli.output_format);
-    if let Some(p) = prompt {
-        println!("  prompt:        {p}");
-        println!("(harness execution stub — use `gbx acp connect` for live backends)");
-    } else {
-        println!("Try: gbx modes | gbx acp doctor | gbx --help");
-    }
+    println!();
+    println!("Try:");
+    println!("  gbx harnesses");
+    println!("  gbx --harness review -p \"review the auth module\"");
+    println!("  gbx modes | gbx acp doctor | gbx --help");
     Ok(())
 }

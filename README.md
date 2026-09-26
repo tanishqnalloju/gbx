@@ -31,7 +31,7 @@ Keep these separate. Do not collapse them into one "agent" blob.
 | Layer | Role | Config |
 |-------|------|--------|
 | **Model** | Optional OpenAI-compatible client (default xAI Grok) for local stubs / harness steps. Prefer ACP backends for real coding agents. | `model` / `model_base_url`; `XAI_API_KEY` |
-| **Harness** | Pluggable agent loop (steps: jev, prompt, tool, subagent, parallel, gate, human). | `.gbx/harnesses/` and `~/.gbx/harnesses/` YAML |
+| **Harness** | Pluggable agent loop (steps: jev, prompt, tool, subagent, parallel, gate, human + `on_branches`). Built-ins: implement, plan-only, explore, review, research. | `harnesses/builtin/` + `.gbx/harnesses/` / `~/.gbx/harnesses/` / `examples/.gbx/harnesses/` |
 | **Mode** | Session permission / capability envelope. Eight built-ins (ask, plan, implement, review, research, auto, always-approve, power stub). | `modes/builtin/` + `.gbx/modes/` YAML |
 | **Jev** | Typed questions (noul / choice / score) via TypeSafe System One. **Never** used to generate text, patches, or tool args. | `packs/jev/`; thresholds in config |
 
@@ -140,7 +140,26 @@ gbx mode implement     # alias
 gbx --mode plan -p "…"
 ```
 
-**Scope note:** this release adds modes only. Harness runner, TUI, marketplace HTTP, and deeper Jev wiring come later.
+## Built-in harnesses
+
+**Modes** set the permission/capability envelope for a session. **Harnesses** define the step loop the runner executes (shared by headless `-p` and a future TUI). Built-ins ship as YAML under `harnesses/builtin/` and are embedded like modes; project/user/examples overlays win by name.
+
+| Harness | Role |
+|---------|------|
+| `implement` | Route → implement prompt → done check |
+| `plan-only` | Route → plan prompt → human gate (no product edits) |
+| `explore` | Read-only explore prompt + tool scan |
+| `review` | Skeptical review prompt → done check |
+| `research` | Research prompt + web_fetch/read gather |
+
+```bash
+gbx harnesses                 # list built-ins (+ overlays)
+gbx harnesses review          # show one harness YAML
+gbx --harness review -p "review the auth module"
+gbx --harness implement -p "fix the flaky test"
+```
+
+`prompt` steps call the real `ModelClient` when an API key is set; otherwise they print a structured skip (keys are never printed). `jev` steps use existing packs + conservative policy when `TYPESAFE_API_KEY` / `typesafe` CLI are missing. `tool` / `subagent` / `gate` / `human` are noop/auto-continue in this slice.
 
 ## CLI
 
@@ -155,7 +174,8 @@ gbx skills import examples/skills/demo-skill
 gbx plugins import examples/plugins/mini-plugin
 gbx plugins list
 
-gbx -p "fix the flaky test" --mode security-review --harness root-cause
+gbx --harness review -p "review the auth module"
+gbx --harness root-cause -p "fix the flaky test" --mode security-review
 gbx modes
 gbx harnesses
 gbx jev doctor
@@ -166,7 +186,7 @@ gbx jev doctor
 Merge order: defaults → `~/.gbx/config.toml` → `.gbx/config.toml`.
 
 ```toml
-default_harness = "auto-router"
+default_harness = "implement"
 model_provider = "xai"
 model_base_url = "https://api.x.ai/v1"
 model = "grok-4.7"
@@ -203,6 +223,7 @@ src/skills/         # Skill record, frontmatter, importers, store, marketplaces
 src/plugins/        # Cursor/Claude plugin packs → ~/.gbx/plugins + skill link
 src/harness/, modes/, jev/, policy/
 modes/builtin/      # ask, plan, implement, review, research, auto, always-approve, power
+harnesses/builtin/  # implement, plan-only, explore, review, research
 packs/jev/
 examples/.gbx/…
 examples/skills/demo-skill/
@@ -213,7 +234,7 @@ Official ACP Rust crates (`agent-client-protocol`) need rustc ≥ 1.88; this tre
 
 ## Out of scope (current)
 
-Full TUI, live marketplace HTTP install of all catalogs, running MCP servers from plugins inside gbx, full harness execution engine, real permission UI, power-mode logic (YAML stub only).
+Full TUI polish, live marketplace HTTP install of all catalogs, running MCP servers from plugins inside gbx, real tool/subagent execution inside harness steps, real permission UI, power-mode logic (YAML stub only).
 
 ## Develop
 
@@ -223,4 +244,6 @@ cargo test
 cargo run -- acp doctor
 cargo run -- skills marketplaces
 cargo run -- plugins import examples/plugins/mini-plugin
+cargo run -- harnesses
+cargo run -- --harness explore -p "map the ACP client"
 ```
