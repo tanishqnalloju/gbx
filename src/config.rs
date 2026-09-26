@@ -53,6 +53,9 @@ pub struct AcpBackendConfig {
     pub always_approve: Option<bool>,
     #[serde(default)]
     pub no_auto_update: Option<bool>,
+    /// Optional model id for backends that accept `-m` (e.g. Grok).
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 fn default_true() -> bool { true }
@@ -67,6 +70,7 @@ impl Default for AcpBackendConfig {
             cwd: None,
             always_approve: None,
             no_auto_update: None,
+            model: None,
         }
     }
 }
@@ -89,7 +93,8 @@ impl AcpBackendConfig {
             "grok" => Self {
                 enabled: true,
                 command: Some("grok".into()),
-                args: vec!["agent".into(), "stdio".into()],
+                // Empty args → GrokBackend builds correct flag order.
+                args: vec![],
                 ..Default::default()
             },
             _ => Self::default(),
@@ -103,6 +108,8 @@ pub struct Config {
     pub default_harness: String,
     #[serde(default)]
     pub jev: JevThresholds,
+    #[serde(default = "default_model_provider")]
+    pub model_provider: String,
     #[serde(default = "default_model_base")]
     pub model_base_url: String,
     #[serde(default = "default_model_name")]
@@ -113,13 +120,15 @@ pub struct Config {
 }
 
 fn default_model_base() -> String { "https://api.x.ai/v1".into() }
-fn default_model_name() -> String { "grok-4".into() }
+fn default_model_provider() -> String { "xai".into() }
+fn default_model_name() -> String { "grok-4.7".into() }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             default_harness: default_harness(),
             jev: JevThresholds::default(),
+            model_provider: default_model_provider(),
             model_base_url: default_model_base(),
             model: default_model_name(),
             packs_dir: None,
@@ -173,6 +182,7 @@ fn merge_file(base: &Config, path: &Path) -> Result<Config> {
 struct ConfigOverlay {
     default_harness: Option<String>,
     jev: Option<JevThresholds>,
+    model_provider: Option<String>,
     model_base_url: Option<String>,
     model: Option<String>,
     packs_dir: Option<PathBuf>,
@@ -194,6 +204,7 @@ impl ConfigOverlay {
         Config {
             default_harness: self.default_harness.unwrap_or_else(|| base.default_harness.clone()),
             jev: self.jev.unwrap_or_else(|| base.jev.clone()),
+            model_provider: self.model_provider.unwrap_or_else(|| base.model_provider.clone()),
             model_base_url: self.model_base_url.unwrap_or_else(|| base.model_base_url.clone()),
             model: self.model.unwrap_or_else(|| base.model.clone()),
             packs_dir: self.packs_dir.or_else(|| base.packs_dir.clone()),
@@ -215,7 +226,7 @@ mod tests {
         assert!(claude.args.iter().any(|a| a.contains("claude-agent-acp")));
         let grok = AcpBackendConfig::defaults_for("grok");
         assert_eq!(grok.command.as_deref(), Some("grok"));
-        assert_eq!(grok.args, vec!["agent".to_string(), "stdio".to_string()]);
+        assert!(grok.args.is_empty());
     }
 
     #[test]

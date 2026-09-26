@@ -7,7 +7,7 @@ use gbx::config::Config;
 use gbx::harness;
 use gbx::jev::doctor::run_doctor;
 use gbx::modes;
-use gbx::{acp, skills};
+use gbx::{acp, model, skills};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -56,6 +56,9 @@ async fn main() -> Result<()> {
         Some(Commands::Jev { command }) => match command {
             JevCommands::Doctor => run_doctor(&config)?,
         },
+        Some(Commands::Models { probe }) => {
+            model::print_models_async(&config, probe).await?;
+        }
         None => run_interactive_stub(&cli, &config).await?,
     }
 
@@ -73,6 +76,7 @@ async fn run_interactive_stub(cli: &Cli, config: &Config) -> Result<()> {
     println!("  capability:    {:?}", mode.capability);
     println!("  permission:    {:?}", mode.permission_default);
     println!("  harness:       {harness_name}");
+    println!("  model:         {} / {}", config.model_provider, config.model);
     println!("  always-approve:{}", cli.always_approve);
     println!("  sandbox:       {:?}", cli.sandbox);
     println!("  output-format: {:?}", cli.output_format);

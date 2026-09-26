@@ -3,6 +3,7 @@
 use anyhow::{anyhow, Result};
 use std::time::Duration;
 use tokio::time::timeout;
+use tracing::warn;
 
 use crate::acp::backends::{backend_by_id, effective_backend_config};
 use crate::acp::client::AcpSession;
@@ -26,13 +27,19 @@ pub async fn connect(
 ) -> Result<()> {
     let backend = backend_by_id(backend_id)
         .ok_or_else(|| anyhow!("unknown backend `{backend_id}` (codex|claude|grok)"))?;
-    let cfg = effective_backend_config(config, backend.id());
+    let mut cfg = effective_backend_config(config, backend.id());
     if !cfg.enabled {
         return Err(anyhow!("backend `{}` is disabled in config", backend.id()));
     }
+    if cfg.model.is_none() && !config.model.is_empty() && backend.id() == "grok" {
+        cfg.model = Some(config.model.clone());
+    }
+    if always_approve {
+        cfg.always_approve = Some(true);
+    }
 
-    let policy = if always_approve {
-        AllowPolicy::Allow
+    let policy = if always_approve || cfg.always_approve.unwrap_or(false) {
+        AllowPolicy::AllowMutating
     } else {
         AllowPolicy::Deny
     };
@@ -45,7 +52,7 @@ pub async fn connect(
         spec.args.join(" ")
     );
 
-    let session = match timeout(Duration::from_secs(120), AcpSession::spawn(spec, policy)).await
+    let mut session = match timeout(Duration::from_secs(120), AcpSession::spawn(spec, policy)).await
     {
         Ok(Ok(s)) => s,
         Ok(Err(e)) => return Err(e),
@@ -81,22 +88,61 @@ pub async fn connect(
         );
     }
 
+    let prefer_api = std::env::var_os("XAI_API_KEY").is_some()
+        || std::env::var_os("OPENAI_API_KEY").is_some()
+        || std::env::var_os("ANTHROPIC_API_KEY").is_some()
+        || std::env::var_os("CODEX_API_KEY").is_some();
+    if let Some(method_id) = AcpSession::pick_auth_method(&init.auth_methods, prefer_api) {
+        let headless = backend.id() == "grok";
+        println!("  authenticate → {method_id} (headless={headless})");
+        if let Err(e) = session.authenticate(&method_id, headless).await {
+            warn!(error = %e, "authenticate failed; continuing");
+        }
+    }
+
     if let Some(text) = prompt {
         let cwd = std::env::current_dir()
             .ok()
             .and_then(|p| p.to_str().map(|s| s.to_string()));
         let new_sess = session.session_new(cwd.as_deref()).await?;
         println!("session/new → {}", new_sess.session_id);
-        // Drain updates in background briefly
-        let prompt_result = session.session_prompt(&new_sess.session_id, text).await?;
+
+        let session_id = new_sess.session_id.clone();
+        let prompt_result = session.session_prompt(&session_id, text).await?;
+        while let Ok(n) = session.notify_rx.try_recv() {
+            print_update(&n);
+        }
+        // Brief extra drain for late updates.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        while let Ok(n) = session.notify_rx.try_recv() {
+            print_update(&n);
+        }
         println!(
             "session/prompt result: {}",
             serde_json::to_string_pretty(&prompt_result).unwrap_or_default()
         );
-        let _ = session.session_cancel(&new_sess.session_id).await;
+
+        let _ = session.session_cancel(&session_id).await;
     }
 
     session.shutdown().await?;
     println!("disconnected cleanly");
     Ok(())
+}
+
+fn print_update(n: &crate::acp::protocol::JsonRpcNotification) {
+    let snippet = n
+        .params
+        .as_ref()
+        .map(|p| {
+            let s = p.to_string();
+            if s.chars().count() > 240 {
+                let t: String = s.chars().take(240).collect();
+                format!("{t}…")
+            } else {
+                s
+            }
+        })
+        .unwrap_or_default();
+    println!("  [{}]: {snippet}", n.method);
 }

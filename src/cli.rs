@@ -51,6 +51,12 @@ pub enum Commands {
         #[command(subcommand)]
         command: JevCommands,
     },
+    /// Show configured model providers (never prints API key values)
+    Models {
+        /// Call provider list-models API when a key is set
+        #[arg(long)]
+        probe: bool,
+    },
 }
 
 #[derive(Debug, Clone, Subcommand)]
