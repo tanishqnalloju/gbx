@@ -1,0 +1,14 @@
+{
+  "name": "mini-plugin",
+  "displayName": "Mini Plugin",
+  "version": "0.1.0",
+  "description": "Tiny fixture Cursor plugin with one skill for gbx import tests",
+  "author": {
+    "name": "gbx"
+  },
+  "license": "MIT",
+  "keywords": ["example", "fixture"],
+  "category": "developer-tools",
+  "tags": ["example"],
+  "skills": "./skills/"
+}

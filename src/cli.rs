@@ -38,6 +38,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: SkillsCommands,
     },
+    /// Discover / import Cursor (and Claude) plugin packs with bundled skills
+    Plugins {
+        #[command(subcommand)]
+        command: PluginsCommands,
+    },
     /// Agent protocol / stdio (legacy alias)
     Agent {
         #[command(subcommand)]
@@ -83,6 +88,25 @@ pub enum SkillsCommands {
         #[arg(long)]
         trust: bool,
     },
+    Marketplaces,
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum PluginsCommands {
+    /// List plugins installed under ~/.gbx/plugins/
+    List,
+    /// Import a local .cursor-plugin / .claude-plugin pack
+    Import {
+        path: String,
+        /// Allow scripts / hooks / MCP declared by the plugin (disabled by default)
+        #[arg(long)]
+        trust: bool,
+    },
+    /// Show one installed plugin by id (e.g. pstack)
+    Show {
+        id: String,
+    },
+    /// Known Cursor / Claude / Codex plugin marketplace notes
     Marketplaces,
 }
 

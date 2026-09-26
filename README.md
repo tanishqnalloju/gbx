@@ -3,7 +3,7 @@
 **gbx** is a local Rust CLI/harness that:
 
 1. **Connects over ACP** to Codex, Claude Code, and Grok as coding-agent backends
-2. **Imports skills** from Codex, Claude, Grok Build, and Cursor official layouts / marketplaces
+2. **Imports skills and plugin packs** from Codex, Claude, Grok Build, and Cursor official layouts / marketplaces
 3. **Owns** custom YAML harnesses, modes, and Jev gates for orchestration
 
 It is **not** a standalone Codex / Claude / Grok Build clone. Backends stay upstream; gbx is the hub.
@@ -84,6 +84,23 @@ gbx skills list
 
 Remote HTTP install of full catalogs is stubbed (TODO); clone locally then import.
 
+## Plugins
+
+Plugin packs (Cursor `.cursor-plugin/plugin.json`, Claude `.claude-plugin/plugin.json`) bundle many skills — e.g. **pstack** (architect, arena, how, …). gbx stores them under `~/.gbx/plugins/<source>/<id>/` and registers bundled skills so they show up in `gbx skills list` with source `plugin:<id>`.
+
+Scripts / hooks / MCP declared by a plugin stay **disabled** unless you pass `--trust` (same philosophy as skills). Live HTTP marketplace install and running MCP servers from plugins are out of scope for this slice.
+
+```bash
+gbx plugins marketplaces
+gbx plugins import examples/plugins/mini-plugin
+gbx plugins import /path/to/pstack   # local Cursor cache or clone
+gbx plugins list
+gbx plugins show pstack
+gbx skills list                      # includes plugin:pstack/…
+```
+
+Example fixture: `examples/plugins/mini-plugin/` (one fake skill).
+
 ## Model client
 
 Real HTTP client (not a stub):
@@ -135,6 +152,8 @@ gbx acp doctor
 gbx acp connect claude
 gbx skills marketplaces
 gbx skills import examples/skills/demo-skill
+gbx plugins import examples/plugins/mini-plugin
+gbx plugins list
 
 gbx -p "fix the flaky test" --mode security-review --harness root-cause
 gbx modes
@@ -181,18 +200,20 @@ args = ["agent", "stdio"]
 src/acp/            # JSON-RPC client, reverse-RPC stubs, backends, doctor
 src/acp/backends/   # codex, claude, grok
 src/skills/         # Skill record, frontmatter, importers, store, marketplaces
+src/plugins/        # Cursor/Claude plugin packs → ~/.gbx/plugins + skill link
 src/harness/, modes/, jev/, policy/
 modes/builtin/      # ask, plan, implement, review, research, auto, always-approve, power
 packs/jev/
 examples/.gbx/…
 examples/skills/demo-skill/
+examples/plugins/mini-plugin/
 ```
 
 Official ACP Rust crates (`agent-client-protocol`) need rustc ≥ 1.88; this tree targets **rustc 1.85** with a hand-rolled minimal client (`url`/`idna` pinned accordingly).
 
 ## Out of scope (current)
 
-Full TUI, live marketplace HTTP install of all catalogs, full harness execution engine, real permission UI, power-mode logic (YAML stub only).
+Full TUI, live marketplace HTTP install of all catalogs, running MCP servers from plugins inside gbx, full harness execution engine, real permission UI, power-mode logic (YAML stub only).
 
 ## Develop
 
@@ -201,4 +222,5 @@ cargo build
 cargo test
 cargo run -- acp doctor
 cargo run -- skills marketplaces
+cargo run -- plugins import examples/plugins/mini-plugin
 ```
