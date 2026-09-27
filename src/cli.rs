@@ -119,7 +119,12 @@ pub enum AgentCommands {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum JevCommands {
-    Doctor,
+    /// Report key / CLI / packs presence (never prints secrets)
+    Doctor {
+        /// Dry-run one noul via typesafe SDK when TYPESAFE_API_KEY is set
+        #[arg(long)]
+        probe: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

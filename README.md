@@ -39,6 +39,16 @@ Keep these separate. Do not collapse them into one "agent" blob.
 - **Harness** → *what loop do I run?*
 - **Jev** → *typed policy questions* (router, tool gate, done). Thresholds live in **gbx**.
 
+
+## Jev + typesafe-rust-sdk
+
+Jev asks **typed** System One questions (`noul` / `choice` / `score`) for router, tool_gate, and done packs. It never generates text, patches, or tool args.
+
+- **Live path:** the [`typesafe`](https://github.com/tanishqnalloju/typesafe-rust-sdk) Rust SDK when `TYPESAFE_API_KEY` is set (path dependency on `../typesafe-rust-sdk` in this workspace; git fallback: `typesafe = { git = "https://github.com/tanishqnalloju/typesafe-rust-sdk" }`).
+- **Missing key:** warn once, use conservative plan+ask defaults (do not crash). Optional `typesafe` CLI remains a fallback.
+- **Thresholds** (`noul_allow` / `noul_deny` / `choice_confidence_min`) stay in gbx config.
+- **Doctor:** `gbx jev doctor` reports key presence (value never shown); `--probe` dry-runs one noul when a key is set.
+
 ## ACP backends
 
 gbx speaks **Agent Client Protocol** over stdio (JSON-RPC 2.0, newline-delimited). Lifecycle:
@@ -159,7 +169,7 @@ gbx --harness review -p "review the auth module"
 gbx --harness implement -p "fix the flaky test"
 ```
 
-`prompt` steps call the real `ModelClient` when an API key is set; otherwise they print a structured skip (keys are never printed). `jev` steps use existing packs + conservative policy when `TYPESAFE_API_KEY` / `typesafe` CLI are missing. `tool` / `subagent` / `gate` / `human` are noop/auto-continue in this slice.
+`prompt` steps call the real `ModelClient` when an API key is set; otherwise they print a structured skip (keys are never printed). `jev` steps use the live typesafe SDK client when `TYPESAFE_API_KEY` is set; otherwise conservative policy (or `typesafe` CLI if present). `tool` / `subagent` / `gate` / `human` are noop/auto-continue in this slice.
 
 ## CLI
 
@@ -179,6 +189,7 @@ gbx --harness root-cause -p "fix the flaky test" --mode security-review
 gbx modes
 gbx harnesses
 gbx jev doctor
+gbx jev doctor --probe   # optional noul dry-run when key set
 ```
 
 ## Config

@@ -66,7 +66,7 @@ async fn main() -> Result<()> {
             harness::list_or_show(&config, name.as_deref())?;
         }
         Some(Commands::Jev { command }) => match command {
-            JevCommands::Doctor => run_doctor(&config)?,
+            JevCommands::Doctor { probe } => run_doctor(&config, probe).await?,
         },
         Some(Commands::Models { probe }) => {
             model::print_models_async(&config, probe).await?;
