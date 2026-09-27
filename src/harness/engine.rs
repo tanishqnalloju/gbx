@@ -24,6 +24,8 @@ pub struct RunOptions {
     pub noop_side_effects: bool,
     /// Optional headless: auto-approve human/gate steps.
     pub always_approve: bool,
+    /// Suppress engine println! (caller formats via `crate::output`).
+    pub silent: bool,
 }
 
 impl Default for RunOptions {
@@ -33,6 +35,7 @@ impl Default for RunOptions {
             force_skip_model: false,
             noop_side_effects: true,
             always_approve: false,
+            silent: false,
         }
     }
 }
@@ -94,18 +97,20 @@ impl HarnessRunner {
             message: String::new(),
         };
 
-        println!(
-            "harness: {} v{} — {}",
-            self.harness.name, self.harness.version, self.harness.description
-        );
-        println!(
-            "  entry_mode: {}  sandbox: {:?}  steps: {}",
-            self.harness.entry_mode,
-            self.harness.sandbox,
-            self.harness.steps.len()
-        );
-        if !opts.prompt.is_empty() {
-            println!("  prompt: {}", opts.prompt);
+        if !opts.silent {
+            println!(
+                "harness: {} v{} — {}",
+                self.harness.name, self.harness.version, self.harness.description
+            );
+            println!(
+                "  entry_mode: {}  sandbox: {:?}  steps: {}",
+                self.harness.entry_mode,
+                self.harness.sandbox,
+                self.harness.steps.len()
+            );
+            if !opts.prompt.is_empty() {
+                println!("  prompt: {}", opts.prompt);
+            }
         }
 
         let steps = self.harness.steps.clone();
@@ -143,7 +148,9 @@ impl HarnessRunner {
                         },
                         detail: String::new(),
                     };
-                    println!("  ✗ {}: {}", rep.name, e);
+                    if !opts.silent {
+                        println!("  ✗ {}: {}", rep.name, e);
+                    }
                     report.steps.push(rep);
                     report.message = e.to_string();
                     return Ok(report);
@@ -165,7 +172,9 @@ impl HarnessRunner {
                 outcome
             };
 
-            print_step(&step_name, &kind_label, &final_outcome, &detail);
+            if !opts.silent {
+                print_step(&step_name, &kind_label, &final_outcome, &detail);
+            }
             report.steps.push(StepReport {
                 name: step_name.clone(),
                 kind: kind_label,
@@ -208,7 +217,9 @@ impl HarnessRunner {
                 report.steps.len()
             );
         }
-        println!("{}", report.message);
+        if !opts.silent {
+            println!("{}", report.message);
+        }
         Ok(report)
     }
 
@@ -422,7 +433,9 @@ impl HarnessRunner {
                 "prompt skipped — no API key for `{}` (set {envs}; values never printed). instruction: {instruction}",
                 client.provider
             );
-            println!("  ⚠ {detail}");
+            if !opts.silent {
+                println!("  ⚠ {detail}");
+            }
             return Ok((
                 StepOutcome::Skipped {
                     reason: format!("missing API key for {}", client.provider),
@@ -738,6 +751,7 @@ steps:
                 force_skip_model: true,
                 noop_side_effects: true,
                 always_approve: true,
+                silent: false,
             })
             .await
             .unwrap();
@@ -781,6 +795,7 @@ steps:
                 force_skip_model: true,
                 noop_side_effects: true,
                 always_approve: true,
+                silent: false,
             })
             .await
             .unwrap();
@@ -826,6 +841,7 @@ steps:
                 force_skip_model: true,
                 noop_side_effects: true,
                 always_approve: true,
+                silent: false,
             })
             .await
             .unwrap();
@@ -863,6 +879,7 @@ steps:
                 force_skip_model: true,
                 noop_side_effects: true,
                 always_approve: true,
+                silent: false,
             })
             .await
             .unwrap();
@@ -892,6 +909,7 @@ steps:
                 force_skip_model: false,
                 noop_side_effects: true,
                 always_approve: true,
+                silent: false,
             })
             .await
             .unwrap();
@@ -935,6 +953,7 @@ steps:
                 force_skip_model: true,
                 noop_side_effects: true,
                 always_approve: true,
+                silent: false,
             })
             .await
             .unwrap();
