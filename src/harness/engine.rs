@@ -71,7 +71,7 @@ pub struct HarnessRunner {
 
 impl HarnessRunner {
     pub fn new(config: Config, harness: Harness) -> Self {
-        let jev = JevClient::new(config.jev.clone());
+        let jev = JevClient::with_packs(config.jev.clone(), config.packs_dir());
         let model = ModelClient::from_config(&config).ok();
         Self {
             config,
@@ -677,7 +677,7 @@ fn print_step(name: &str, kind: &str, outcome: &StepOutcome, detail: &str) {
 fn _src_label(s: JevSource) -> &'static str {
     match s {
         JevSource::Cli => "cli",
-        JevSource::Http => "http",
+        JevSource::Sdk => "sdk",
         JevSource::Mock => "mock",
         JevSource::ConservativeDefault => "conservative",
     }
