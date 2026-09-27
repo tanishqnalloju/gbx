@@ -1,0 +1,24 @@
+name: review
+version: "1.0.0"
+description: Skeptical review loop — read/diff, no product writes.
+entry_mode: review
+model: null
+effort: high
+tools:
+  - read
+  - glob
+  - grep
+  - bash
+  - web_fetch
+steps:
+  - kind: prompt
+    name: review
+    config:
+      instruction: Review the change or area skeptically. Call out risks, missing tests, and insecure defaults. Do not modify product files.
+  - kind: jev
+    name: done_check
+    config:
+      pack: done
+      policy: done
+stop_when: null
+sandbox: read-only

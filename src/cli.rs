@@ -51,6 +51,8 @@ pub enum Commands {
     /// List built-in / project modes, or show one by name
     #[command(visible_alias = "mode")]
     Modes { name: Option<String> },
+    /// List built-in / project harnesses, or show one by name
+    #[command(visible_alias = "harness")]
     Harnesses { name: Option<String> },
     Jev {
         #[command(subcommand)]

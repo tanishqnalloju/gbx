@@ -1,0 +1,22 @@
+name: explore
+version: "1.0.0"
+description: Read-only exploration — map the codebase, no writes.
+entry_mode: ask
+model: null
+effort: medium
+tools:
+  - read
+  - glob
+  - grep
+  - web_fetch
+steps:
+  - kind: prompt
+    name: explore
+    config:
+      instruction: Explore the repository read-only. Summarize relevant files, APIs, and risks. Do not modify files.
+  - kind: tool
+    name: scan
+    config:
+      tools: [read, grep, glob]
+stop_when: null
+sandbox: read-only

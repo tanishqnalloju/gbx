@@ -19,7 +19,7 @@ pub struct JevThresholds {
 fn default_noul_allow() -> f64 { 0.85 }
 fn default_noul_deny() -> f64 { 0.85 }
 fn default_choice_confidence_min() -> f64 { 0.6 }
-fn default_harness() -> String { "auto-router".into() }
+fn default_harness() -> String { "implement".into() }
 
 impl Default for JevThresholds {
     fn default() -> Self {
