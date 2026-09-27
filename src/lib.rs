@@ -9,6 +9,7 @@ pub mod harness;
 pub mod jev;
 pub mod model;
 pub mod modes;
+pub mod output;
 pub mod plugins;
 pub mod permission;
 pub mod policy;

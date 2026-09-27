@@ -152,7 +152,7 @@ gbx --mode plan -p "…"
 
 ## Built-in harnesses
 
-**Modes** set the permission/capability envelope for a session. **Harnesses** define the step loop the runner executes (shared by headless `-p` and a future TUI). Built-ins ship as YAML under `harnesses/builtin/` and are embedded like modes; project/user/examples overlays win by name.
+**Modes** set the permission/capability envelope for a session. **Harnesses** define the step loop the runner executes (shared by headless `-p` and the interactive TUI). Built-ins ship as YAML under `harnesses/builtin/` and are embedded like modes; project/user/examples overlays win by name.
 
 | Harness | Role |
 |---------|------|
@@ -171,6 +171,41 @@ gbx --harness implement -p "fix the flaky test"
 
 `prompt` steps call the real `ModelClient` when an API key is set; otherwise they print a structured skip (keys are never printed). `jev` steps use the live typesafe SDK client when `TYPESAFE_API_KEY` is set; otherwise conservative policy (or `typesafe` CLI if present). `tool` / `subagent` / `gate` / `human` are noop/auto-continue in this slice.
 
+
+## Interactive TUI + headless output
+
+**Interactive (TTY):** with no `-p` and a terminal stdout, `gbx` opens a line-oriented REPL (v1 — transcript + prompt; not a full-screen ratatui UI yet). Or force it:
+
+```bash
+gbx tui
+gbx tui --mode plan --harness explore
+```
+
+Status line shows `mode` / `harness` / model provider. Slash commands:
+
+| Command | Effect |
+|---------|--------|
+| `/mode <name>` | Switch mode |
+| `/harness <name>` | Switch harness |
+| `/modes` | List modes |
+| `/harnesses` | List harnesses |
+| `/quit` | Exit |
+| `/help` | Show help |
+
+Type a normal line (no leading `/`) to run the current harness with that prompt. When the active mode’s permission default is `ask`, a simple **y/n approval stub** appears before the run.
+
+**Headless:** `-p` / `--prompt` always runs the harness without the REPL:
+
+```bash
+gbx -p "review the auth module"
+gbx --harness review --output-format text -p "…"    # default: clean text
+gbx --harness review --output-format json -p "…"    # one JSON object (`type: run_result`)
+```
+
+`streaming-json` (NDJSON per event) is **TODO** — use `json` for a single final result object. Keys / secrets are never printed.
+
+**Non-TTY** (pipes / CI) without `-p`: prints a short status banner and suggests `gbx tui` or `-p`.
+
 ## CLI
 
 ```bash
@@ -184,7 +219,9 @@ gbx skills import examples/skills/demo-skill
 gbx plugins import examples/plugins/mini-plugin
 gbx plugins list
 
+gbx tui
 gbx --harness review -p "review the auth module"
+gbx --output-format json --harness explore -p "map the ACP client"
 gbx --harness root-cause -p "fix the flaky test" --mode security-review
 gbx modes
 gbx harnesses
@@ -232,7 +269,7 @@ src/acp/            # JSON-RPC client, reverse-RPC stubs, backends, doctor
 src/acp/backends/   # codex, claude, grok
 src/skills/         # Skill record, frontmatter, importers, store, marketplaces
 src/plugins/        # Cursor/Claude plugin packs → ~/.gbx/plugins + skill link
-src/harness/, modes/, jev/, policy/
+src/harness/, modes/, jev/, policy/, tui/, output.rs
 modes/builtin/      # ask, plan, implement, review, research, auto, always-approve, power
 harnesses/builtin/  # implement, plan-only, explore, review, research
 packs/jev/
@@ -245,7 +282,7 @@ Official ACP Rust crates (`agent-client-protocol`) need rustc ≥ 1.88; this tre
 
 ## Out of scope (current)
 
-Full TUI polish, live marketplace HTTP install of all catalogs, running MCP servers from plugins inside gbx, real tool/subagent execution inside harness steps, real permission UI, power-mode logic (YAML stub only).
+Full IDE-quality TUI polish (v1 is a line-oriented REPL), live marketplace HTTP install of all catalogs, running MCP servers from plugins inside gbx, real tool/subagent execution inside harness steps, real permission UI, power-mode logic (YAML stub only).
 
 ## Develop
 
@@ -257,4 +294,6 @@ cargo run -- skills marketplaces
 cargo run -- plugins import examples/plugins/mini-plugin
 cargo run -- harnesses
 cargo run -- --harness explore -p "map the ACP client"
+cargo run -- --output-format json -p "hi"
+cargo run -- tui
 ```

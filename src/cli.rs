@@ -10,17 +10,18 @@ use crate::sandbox::SandboxMode;
     about = "gbx — ACP hub + skill federation + YAML harnesses / Jev gates"
 )]
 pub struct Cli {
-    #[arg(short = 'p', long = "prompt")]
+    #[arg(short = 'p', long = "prompt", global = true)]
     pub prompt: Option<String>,
-    #[arg(long)]
+    #[arg(long, global = true)]
     pub mode: Option<String>,
-    #[arg(long)]
+    #[arg(long, global = true)]
     pub harness: Option<String>,
-    #[arg(long)]
+    #[arg(long, global = true)]
     pub always_approve: bool,
-    #[arg(long, value_enum, default_value_t = SandboxMode::Workspace)]
+    #[arg(long, value_enum, default_value_t = SandboxMode::Workspace, global = true)]
     pub sandbox: SandboxMode,
-    #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+    /// text (default) or json final result; streaming-json is TODO
+    #[arg(long, value_enum, default_value_t = OutputFormat::Text, global = true)]
     pub output_format: OutputFormat,
     #[command(subcommand)]
     pub command: Option<Commands>,
@@ -64,6 +65,8 @@ pub enum Commands {
         #[arg(long)]
         probe: bool,
     },
+    /// Interactive line-oriented TUI (transcript + prompt + slash commands)
+    Tui,
 }
 
 #[derive(Debug, Clone, Subcommand)]
@@ -127,8 +130,13 @@ pub enum JevCommands {
     },
 }
 
+/// Headless / interactive output shape.
+///
+/// `streaming-json` (NDJSON events) is TODO — use `json` for one final object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum OutputFormat {
+    /// Clean human-readable text (default).
     Text,
+    /// One JSON object for the final run result.
     Json,
 }
