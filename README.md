@@ -280,6 +280,21 @@ examples/plugins/mini-plugin/
 
 Official ACP Rust crates (`agent-client-protocol`) need rustc ≥ 1.88; this tree targets **rustc 1.85** with a hand-rolled minimal client (`url`/`idna` pinned accordingly).
 
+## Verification
+
+Continuous CLI verification (Builder vs checkout):
+
+- Skill: [`.cursor/skills/verify-gbx/SKILL.md`](.cursor/skills/verify-gbx/SKILL.md) — launch, doctor, drive, evidence, feature map under `features/`
+- Script: [`scripts/verify-gbx.sh`](scripts/verify-gbx.sh) — build, `cargo test`, doctor/list commands, filesystem checklist; exits non-zero with a machine-readable FAIL summary
+- Evidence: `/workspace/gbx-verify-evidence/` (fallback `target/verify-evidence/`)
+
+```bash
+./scripts/verify-gbx.sh
+# or: EVIDENCE_DIR=target/verify-evidence ./scripts/verify-gbx.sh
+```
+
+Checklist asserted by the script: eight builtin modes (incl. power stub), five harness builtins, real ModelClient HTTP (`/chat/completions`), default model `grok-4.7`, Grok `--always-approve` never after `stdio`, plugins module+CLI, `typesafe` path/git dep, `cargo test` green.
+
 ## Out of scope (current)
 
 Full IDE-quality TUI polish (v1 is a line-oriented REPL), live marketplace HTTP install of all catalogs, running MCP servers from plugins inside gbx, real tool/subagent execution inside harness steps, real permission UI, power-mode logic (YAML stub only).
