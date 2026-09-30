@@ -142,10 +142,14 @@ pub fn discover_harnesses(_config: &Config) -> Result<Vec<(String, Source)>> {
     dirs.push(Config::project_harnesses_dir());
 
     for dir in dirs {
-        if !dir.exists() {
-            continue;
-        }
-        for entry in std::fs::read_dir(&dir)? {
+        // Treat NotFound as empty: avoids TOCTOU flakes when another test
+        // briefly changes process cwd (relative dirs like examples/.gbx/…).
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries {
             let entry = entry?;
             let path = entry.path();
             if matches!(
@@ -229,6 +233,7 @@ mod tests {
 
     #[test]
     fn discover_includes_builtins() {
+        let _cwd = crate::test_support::cwd_lock();
         let cfg = Config::default();
         let items = discover_harnesses(&cfg).unwrap();
         let names: Vec<_> = items.iter().map(|(n, _)| n.as_str()).collect();
@@ -242,6 +247,7 @@ mod tests {
 
     #[test]
     fn resolve_builtin_by_name() {
+        let _cwd = crate::test_support::cwd_lock();
         let cfg = Config::default();
         let h = resolve_harness(&cfg, "review").unwrap();
         assert_eq!(h.name, "review");
@@ -250,7 +256,9 @@ mod tests {
 
     #[test]
     fn root_cause_example_parses() {
-        let path = PathBuf::from("examples/.gbx/harnesses/root-cause.yaml");
+        let _cwd = crate::test_support::cwd_lock();
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("examples/.gbx/harnesses/root-cause.yaml");
         if !path.exists() {
             return;
         }

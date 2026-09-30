@@ -202,19 +202,21 @@ pub fn response_line(resp: &JsonRpcResponse) -> Result<String, serde_json::Error
 mod tests {
     use super::*;
     use crate::acp::protocol::JsonRpcRequest;
-    use std::sync::Mutex;
+    use crate::test_support;
+    use std::path::{Path, PathBuf};
     use tempfile::tempdir;
 
-    /// `set_current_dir` is process-global; serialize tests that touch cwd.
-    static CWD_LOCK: Mutex<()> = Mutex::new(());
-
-    fn with_temp_cwd<F: FnOnce()>(f: F) {
-        let _guard = CWD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let prev = std::env::current_dir().ok();
-        f();
-        if let Some(p) = prev {
-            let _ = std::env::set_current_dir(p);
-        }
+    /// Run `f` with process cwd set to a fresh tempdir.
+    /// Restores the previous cwd *before* the tempdir is dropped so other
+    /// threads never observe a deleted working directory.
+    fn with_temp_cwd<F: FnOnce(&Path)>(f: F) {
+        let _guard = test_support::cwd_lock();
+        let prev = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+        let dir = tempdir().unwrap();
+        std::env::set_current_dir(dir.path()).expect("set temp cwd");
+        f(dir.path());
+        let _ = std::env::set_current_dir(&prev);
+        // `dir` drops here, after cwd restore
     }
 
     #[test]
@@ -239,11 +241,9 @@ mod tests {
 
     #[test]
     fn read_under_cwd_when_allow() {
-        with_temp_cwd(|| {
-            let dir = tempdir().unwrap();
-            let file = dir.path().join("note.txt");
+        with_temp_cwd(|cwd| {
+            let file = cwd.join("note.txt");
             std::fs::write(&file, "hello").unwrap();
-            std::env::set_current_dir(dir.path()).unwrap();
             let req = JsonRpcRequest::new(
                 2,
                 "fs/read_text_file",
@@ -257,9 +257,7 @@ mod tests {
 
     #[test]
     fn write_denied_on_allow() {
-        with_temp_cwd(|| {
-            let dir = tempdir().unwrap();
-            std::env::set_current_dir(dir.path()).unwrap();
+        with_temp_cwd(|_cwd| {
             let req = JsonRpcRequest::new(
                 3,
                 "fs/write_text_file",
@@ -272,9 +270,7 @@ mod tests {
 
     #[test]
     fn write_allowed_on_mutating() {
-        with_temp_cwd(|| {
-            let dir = tempdir().unwrap();
-            std::env::set_current_dir(dir.path()).unwrap();
+        with_temp_cwd(|cwd| {
             let req = JsonRpcRequest::new(
                 4,
                 "fs/write_text_file",
@@ -282,18 +278,13 @@ mod tests {
             );
             let resp = handle_reverse_rpc(&req, AllowPolicy::AllowMutating);
             assert!(resp.error.is_none(), "{resp:?}");
-            assert_eq!(
-                std::fs::read_to_string(dir.path().join("x.txt")).unwrap(),
-                "yes"
-            );
+            assert_eq!(std::fs::read_to_string(cwd.join("x.txt")).unwrap(), "yes");
         });
     }
 
     #[test]
     fn path_escape_denied() {
-        with_temp_cwd(|| {
-            let dir = tempdir().unwrap();
-            std::env::set_current_dir(dir.path()).unwrap();
+        with_temp_cwd(|_cwd| {
             let req = JsonRpcRequest::new(
                 5,
                 "fs/read_text_file",

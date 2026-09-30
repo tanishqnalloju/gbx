@@ -141,10 +141,12 @@ pub fn discover_modes(_config: &Config) -> Result<Vec<(String, Source)>> {
         Config::project_modes_dir(),
     ];
     for dir in dirs {
-        if !dir.exists() {
-            continue;
-        }
-        for entry in std::fs::read_dir(&dir)? {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries {
             let entry = entry?;
             let path = entry.path();
             if matches!(
@@ -234,6 +236,7 @@ mod tests {
 
     #[test]
     fn discover_includes_builtins() {
+        let _cwd = crate::test_support::cwd_lock();
         let cfg = Config::default();
         let modes = discover_modes(&cfg).unwrap();
         let names: Vec<_> = modes.iter().map(|(n, _)| n.as_str()).collect();
@@ -247,6 +250,7 @@ mod tests {
 
     #[test]
     fn resolve_builtin_by_name() {
+        let _cwd = crate::test_support::cwd_lock();
         let cfg = Config::default();
         let mode = resolve_mode(&cfg, "implement").unwrap();
         assert_eq!(mode.name, "implement");
