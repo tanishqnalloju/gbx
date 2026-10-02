@@ -10,6 +10,7 @@ use crate::acp::client::AcpSession;
 use crate::acp::doctor::{run_doctor, run_list};
 use crate::acp::reverse::AllowPolicy;
 use crate::config::Config;
+use crate::session::{self, SessionMemory};
 
 pub fn list(config: &Config) -> Result<()> {
     run_list(config)
@@ -108,19 +109,29 @@ pub async fn connect(
         println!("session/new → {}", new_sess.session_id);
 
         let session_id = new_sess.session_id.clone();
-        let prompt_result = session.session_prompt(&session_id, text).await?;
+        // Shared prompt path: prepend LLM-managed memory/context instruction + blobs.
+        let mut mem = SessionMemory::default();
+        let enriched = session::prepend_memory_context_to_prompt(text, &mem);
+        let prompt_result = session.session_prompt(&session_id, &enriched).await?;
         while let Ok(n) = session.notify_rx.try_recv() {
-            print_update(&n);
+            print_update_stripping(&n, &mut mem);
         }
         // Brief extra drain for late updates.
         tokio::time::sleep(Duration::from_millis(200)).await;
         while let Ok(n) = session.notify_rx.try_recv() {
-            print_update(&n);
+            print_update_stripping(&n, &mut mem);
         }
-        println!(
-            "session/prompt result: {}",
-            serde_json::to_string_pretty(&prompt_result).unwrap_or_default()
-        );
+        let result_str = serde_json::to_string_pretty(&prompt_result).unwrap_or_default();
+        // If the result embeds assistant text, strip a trailing trailer for display.
+        let display = session::extract_trailer(&result_str);
+        mem.merge(&display.update);
+        println!("session/prompt result: {}", display.prose);
+        if !mem.is_empty() {
+            println!(
+                "  session memory/context (in-memory): memory={:?} context={:?}",
+                mem.memory, mem.context
+            );
+        }
 
         let _ = session.session_cancel(&session_id).await;
     }
@@ -130,19 +141,76 @@ pub async fn connect(
     Ok(())
 }
 
-fn print_update(n: &crate::acp::protocol::JsonRpcNotification) {
+fn print_update_stripping(
+    n: &crate::acp::protocol::JsonRpcNotification,
+    mem: &mut SessionMemory,
+) {
     let snippet = n
         .params
         .as_ref()
         .map(|p| {
-            let s = p.to_string();
-            if s.chars().count() > 240 {
-                let t: String = s.chars().take(240).collect();
-                format!("{t}…")
+            // Prefer agent message text when present; strip JSON trailer for display.
+            // Only merge into session memory when the chunk looks like a complete trailer
+            // (full object at end) — avoid mutating on mid-stream partials.
+            if let Some(text) = extract_agent_message_text(p) {
+                let extracted = session::extract_trailer(&text);
+                if !extracted.update.is_empty() {
+                    mem.merge(&extracted.update);
+                }
+                let visible = extracted.prose;
+                if visible.chars().count() > 240 {
+                    let t: String = visible.chars().take(240).collect();
+                    format!("{t}…")
+                } else {
+                    visible
+                }
             } else {
-                s
+                let s = p.to_string();
+                if s.chars().count() > 240 {
+                    let t: String = s.chars().take(240).collect();
+                    format!("{t}…")
+                } else {
+                    s
+                }
             }
         })
         .unwrap_or_default();
     println!("  [{}]: {snippet}", n.method);
+}
+
+fn extract_agent_message_text(params: &serde_json::Value) -> Option<String> {
+    // Common ACP session/update shapes: update.content.text / message / text
+    let candidates = [
+        params.pointer("/update/content/text"),
+        params.pointer("/update/text"),
+        params.pointer("/content/text"),
+        params.pointer("/text"),
+        params.pointer("/message"),
+    ];
+    for c in candidates {
+        if let Some(s) = c.and_then(|v| v.as_str()) {
+            if !s.is_empty() {
+                return Some(s.to_string());
+            }
+        }
+    }
+    // content array of text parts
+    if let Some(arr) = params
+        .pointer("/update/content")
+        .or_else(|| params.get("content"))
+        .and_then(|v| v.as_array())
+    {
+        let mut out = String::new();
+        for block in arr {
+            if block.get("type").and_then(|t| t.as_str()) == Some("text") {
+                if let Some(t) = block.get("text").and_then(|t| t.as_str()) {
+                    out.push_str(t);
+                }
+            }
+        }
+        if !out.is_empty() {
+            return Some(out);
+        }
+    }
+    None
 }

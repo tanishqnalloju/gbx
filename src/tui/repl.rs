@@ -12,6 +12,7 @@ use crate::harness::{self, HarnessRunner, RunOptions};
 use crate::modes;
 use crate::output;
 use crate::permission::PermissionDefault;
+use crate::session::SessionMemory;
 
 use super::slash::{self, SlashCommand};
 
@@ -28,6 +29,8 @@ struct Session {
     always_approve: bool,
     output_format: OutputFormat,
     transcript: Vec<String>,
+    /// In-memory LLM-managed memory/context (JSON trailer; not persisted).
+    memory: SessionMemory,
 }
 
 impl Session {
@@ -56,6 +59,7 @@ where
         always_approve: opts.always_approve,
         output_format: opts.output_format,
         transcript: Vec::new(),
+        memory: SessionMemory::default(),
     };
 
     writeln!(
@@ -194,7 +198,7 @@ async fn run_prompt<R: BufRead, W: Write>(
         }
     }
 
-    let mut runner = HarnessRunner::new(config.clone(), h);
+    let mut runner = HarnessRunner::new(config.clone(), h).with_session_memory(session.memory.clone());
     let report = runner
         .run(RunOptions {
             prompt: prompt.to_string(),
@@ -202,8 +206,10 @@ async fn run_prompt<R: BufRead, W: Write>(
             noop_side_effects: true,
             always_approve: session.always_approve,
             silent: true,
+            session_memory: session.memory.clone(),
         })
         .await?;
+    session.memory = report.session_memory.clone();
 
     match session.output_format {
         OutputFormat::Json => {
@@ -213,6 +219,13 @@ async fn run_prompt<R: BufRead, W: Write>(
             session.transcript.push(line);
         }
         OutputFormat::Text => {
+            if !report.visible_reply.is_empty() {
+                push(
+                    session,
+                    writer,
+                    format!("assistant: {}", report.visible_reply),
+                )?;
+            }
             for step in &report.steps {
                 let summary = match &step.outcome {
                     crate::harness::StepOutcome::Ok => "ok".to_string(),
