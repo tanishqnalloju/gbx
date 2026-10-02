@@ -171,6 +171,26 @@ gbx --harness implement -p "fix the flaky test"
 
 `prompt` steps call the real `ModelClient` when an API key is set; otherwise they print a structured skip (keys are never printed). `jev` steps use the live typesafe SDK client when `TYPESAFE_API_KEY` is set; otherwise conservative policy (or `typesafe` CLI if present). `tool` / `subagent` / `gate` / `human` are noop/auto-continue in this slice.
 
+### Session memory / context (JSON trailer)
+
+Assistant replies (ModelClient harness prompts and ACP agent text) may end with a JSON trailer the model manages itself:
+
+```text
+Your user-visible answer here.
+{"memory":"short durable notes","context":"working set for the next turn"}
+```
+
+gbx **parses + strips** the trailer from user-visible output (TUI transcript, headless `-p` text/`visible_reply`, JSON `memory`/`context` fields). Merge policy is **replace** when a key is present (non-empty replaces; empty string clears; omitted key leaves the prior value). State lives on the **in-memory session** only — it is **not** written under `.gbx/sessions/`.
+
+The shared prompt path (harness runner, TUI, headless `-p`, ACP `session/prompt`) tells the model it owns memory/context and includes the current blobs in the system (or prepended) instruction. Harness YAML stays thin; no heavy hand-rolled context pack.
+
+```bash
+# Headless: trailer stripped from reply; memory/context appear in JSON output
+gbx --harness explore --output-format json -p "…"
+# Interactive: memory/context carry across turns in the TUI session
+gbx tui
+```
+
 
 ## Interactive TUI + headless output
 

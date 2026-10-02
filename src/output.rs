@@ -36,6 +36,9 @@ pub fn run_report_json(report: &RunReport) -> Value {
         "harness": report.harness,
         "stopped": report.stopped,
         "message": report.message,
+        "visible_reply": report.visible_reply,
+        "memory": report.session_memory.memory,
+        "context": report.session_memory.context,
         "steps": report.steps.iter().map(step_report_json).collect::<Vec<_>>(),
     })
 }
@@ -67,6 +70,12 @@ fn emit_text(report: &RunReport, mode_name: &str, mode_desc: &str, prompt: &str)
     println!("  harness: {}", report.harness);
     if !prompt.is_empty() {
         println!("  prompt: {prompt}");
+    }
+    if !report.visible_reply.is_empty() {
+        println!("  reply:");
+        for line in report.visible_reply.lines() {
+            println!("    {line}");
+        }
     }
     for step in &report.steps {
         let mark = match &step.outcome {
@@ -106,6 +115,11 @@ mod tests {
             harness: "review".into(),
             stopped: false,
             message: "done".into(),
+            session_memory: crate::session::SessionMemory {
+                memory: "m".into(),
+                context: "c".into(),
+            },
+            visible_reply: "hello".into(),
             steps: vec![StepReport {
                 name: "route".into(),
                 kind: "jev".into(),
@@ -122,6 +136,9 @@ mod tests {
         assert_eq!(v["steps"][0]["kind"], "jev");
         assert_eq!(v["steps"][0]["outcome"]["status"], "ok");
         assert_eq!(v["steps"][0]["detail"], "ok detail");
+        assert_eq!(v["memory"], "m");
+        assert_eq!(v["context"], "c");
+        assert_eq!(v["visible_reply"], "hello");
     }
 
     #[test]

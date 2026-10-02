@@ -124,6 +124,7 @@ async fn run_headless(cli: &Cli, config: &Config) -> Result<()> {
             noop_side_effects: true,
             always_approve: cli.always_approve,
             silent: true,
+            session_memory: gbx::session::SessionMemory::default(),
         })
         .await?;
 

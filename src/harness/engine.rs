@@ -10,8 +10,9 @@ use super::{BranchWhen, Harness, OnBranch, Step, StepKind};
 use crate::config::Config;
 use crate::jev::client::{choice_accepted, noul_decision, JevClient, JevSource};
 use crate::jev::types::{Answer, AskRequest, StateDocument};
-use crate::model::{ChatMessage, ChatOptions, ModelClient};
+use crate::model::{ChatOptions, ModelClient};
 use crate::policy::{DoneGate, TaskRouter, ToolGate};
+use crate::session::{self, SessionMemory};
 
 /// Options controlling a harness run (tests can force noop/mocks).
 #[derive(Debug, Clone)]
@@ -26,6 +27,8 @@ pub struct RunOptions {
     pub always_approve: bool,
     /// Suppress engine println! (caller formats via `crate::output`).
     pub silent: bool,
+    /// Starting in-memory memory/context (trailer-only; not loaded from disk).
+    pub session_memory: SessionMemory,
 }
 
 impl Default for RunOptions {
@@ -36,6 +39,7 @@ impl Default for RunOptions {
             noop_side_effects: true,
             always_approve: false,
             silent: false,
+            session_memory: SessionMemory::default(),
         }
     }
 }
@@ -63,6 +67,10 @@ pub struct RunReport {
     pub steps: Vec<StepReport>,
     pub stopped: bool,
     pub message: String,
+    /// Final in-memory session memory/context after any trailers.
+    pub session_memory: SessionMemory,
+    /// Last model reply with trailer stripped (empty if no prompt step ran).
+    pub visible_reply: String,
 }
 
 pub struct HarnessRunner {
@@ -70,6 +78,9 @@ pub struct HarnessRunner {
     pub harness: Harness,
     pub jev: JevClient,
     pub model: Option<ModelClient>,
+    /// In-memory LLM-managed memory/context (JSON trailer; not persisted).
+    pub session_memory: SessionMemory,
+    last_visible_reply: String,
 }
 
 impl HarnessRunner {
@@ -81,6 +92,8 @@ impl HarnessRunner {
             harness,
             jev,
             model,
+            session_memory: SessionMemory::default(),
+            last_visible_reply: String::new(),
         }
     }
 
@@ -89,12 +102,20 @@ impl HarnessRunner {
         self
     }
 
+    pub fn with_session_memory(mut self, memory: SessionMemory) -> Self {
+        self.session_memory = memory;
+        self
+    }
+
     pub async fn run(&mut self, opts: RunOptions) -> Result<RunReport> {
+        self.session_memory = opts.session_memory.clone();
         let mut report = RunReport {
             harness: self.harness.name.clone(),
             steps: Vec::new(),
             stopped: false,
             message: String::new(),
+            session_memory: SessionMemory::default(),
+            visible_reply: String::new(),
         };
 
         if !opts.silent {
@@ -153,6 +174,8 @@ impl HarnessRunner {
                     }
                     report.steps.push(rep);
                     report.message = e.to_string();
+                    report.session_memory = self.session_memory.clone();
+                    report.visible_reply = self.last_visible_reply.clone();
                     return Ok(report);
                 }
             };
@@ -217,6 +240,8 @@ impl HarnessRunner {
                 report.steps.len()
             );
         }
+        report.session_memory = self.session_memory.clone();
+        report.visible_reply = self.last_visible_reply.clone();
         if !opts.silent {
             println!("{}", report.message);
         }
@@ -456,21 +481,20 @@ impl HarnessRunner {
             "You are gbx harness `{}` (entry_mode={}). {}",
             self.harness.name, self.harness.entry_mode, instruction
         );
-        let messages = vec![
-            ChatMessage::system(system),
-            ChatMessage::user(prompt),
-        ];
+        let messages = session::build_chat_messages(&system, prompt, &self.session_memory);
         let opts_chat = ChatOptions {
             max_tokens: Some(2048),
             ..Default::default()
         };
         let resp = client.chat(&messages, &opts_chat).await?;
-        let preview: String = resp.content.chars().take(400).collect();
+        let visible = self.session_memory.apply_assistant_reply(&resp.content);
+        self.last_visible_reply = visible.clone();
+        let preview: String = visible.chars().take(400).collect();
         let detail = format!(
             "model={} provider={} chars={}\n{}",
             resp.model,
             resp.provider,
-            resp.content.len(),
+            visible.len(),
             preview
         );
         Ok((StepOutcome::Ok, detail, None))
@@ -572,16 +596,18 @@ async fn run_nested_isolated(
                 .get("instruction")
                 .and_then(|v| v.as_str())
                 .unwrap_or("Follow the user prompt.");
-            let messages = vec![
-                ChatMessage::system(format!(
-                    "You are gbx harness `{harness_name}` (entry_mode={entry_mode}). {instruction}"
-                )),
-                ChatMessage::user(prompt),
-            ];
+            // Parallel nested prompts are ephemeral: no shared session_memory merge
+            // (avoid races). Still instruct the model about trailer memory/context.
+            let mem = SessionMemory::default();
+            let system = format!(
+                "You are gbx harness `{harness_name}` (entry_mode={entry_mode}). {instruction}"
+            );
+            let messages = session::build_chat_messages(&system, prompt, &mem);
             let resp = client
                 .chat(&messages, &ChatOptions::default())
                 .await?;
-            Ok(format!("{name}:prompt-ok chars={}", resp.content.len()))
+            let visible = session::extract_trailer(&resp.content).prose;
+            Ok(format!("{name}:prompt-ok chars={}", visible.len()))
         }
         StepKind::Jev => {
             let pack = step
@@ -752,6 +778,7 @@ steps:
                 noop_side_effects: true,
                 always_approve: true,
                 silent: false,
+                session_memory: SessionMemory::default(),
             })
             .await
             .unwrap();
@@ -796,6 +823,7 @@ steps:
                 noop_side_effects: true,
                 always_approve: true,
                 silent: false,
+                session_memory: SessionMemory::default(),
             })
             .await
             .unwrap();
@@ -842,6 +870,7 @@ steps:
                 noop_side_effects: true,
                 always_approve: true,
                 silent: false,
+                session_memory: SessionMemory::default(),
             })
             .await
             .unwrap();
@@ -880,6 +909,7 @@ steps:
                 noop_side_effects: true,
                 always_approve: true,
                 silent: false,
+                session_memory: SessionMemory::default(),
             })
             .await
             .unwrap();
@@ -910,6 +940,7 @@ steps:
                 noop_side_effects: true,
                 always_approve: true,
                 silent: false,
+                session_memory: SessionMemory::default(),
             })
             .await
             .unwrap();
@@ -954,9 +985,45 @@ steps:
                 noop_side_effects: true,
                 always_approve: true,
                 silent: false,
+                session_memory: SessionMemory::default(),
             })
             .await
             .unwrap();
         assert!(report.stopped);
+    }
+
+    #[test]
+    fn prompt_path_includes_updated_memory_after_trailer() {
+        let mut runner = HarnessRunner::new(
+            Config::default(),
+            super::super::load_harness_yaml(
+                r#"
+name: mem
+version: "1.0.0"
+entry_mode: implement
+steps:
+  - kind: tool
+    name: noop
+    config: {}
+"#,
+                "mem",
+            )
+            .unwrap(),
+        );
+        // Simulate a model reply with trailer (same path run_prompt uses).
+        let visible = runner.session_memory.apply_assistant_reply(
+            "All good.\n{\"memory\":\"auth notes\",\"context\":\"src/auth.rs\"}",
+        );
+        assert_eq!(visible, "All good.");
+        assert_eq!(runner.session_memory.memory, "auth notes");
+        assert_eq!(runner.session_memory.context, "src/auth.rs");
+
+        let system = "You are gbx harness `mem` (entry_mode=implement). Continue.";
+        let msgs = session::build_chat_messages(system, "next turn", &runner.session_memory);
+        assert!(msgs[0].content.contains("manage your own memory and context"));
+        assert!(msgs[0].content.contains("auth notes"));
+        assert!(msgs[0].content.contains("src/auth.rs"));
+        assert!(!msgs[0].content.contains("{\"memory\":"));
+        assert_eq!(msgs[1].content, "next turn");
     }
 }
