@@ -28,6 +28,6 @@ pub fn print_marketplaces() {
     }
     println!("Remote HTTP install is stubbed. Clone or point at a local Cursor plugin cache, then:");
     println!("  gbx plugins import <path> [--trust]");
-    println!("Example (box Cursor cache):");
-    println!("  gbx plugins import /home/box/agent-data/plugins/cache/cursor-public/pstack/<hash>");
+    println!("Example:");
+    println!("  gbx plugins import ~/.cursor/plugins/pstack");
 }

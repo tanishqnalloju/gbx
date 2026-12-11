@@ -24,10 +24,8 @@ toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
-# Prefer sibling path (dev / workspace). Git fallback for CI without the sibling:
-#   typesafe = { git = "https://github.com/tanishqnalloju/typesafe-rust-sdk" }
-typesafe = { path = "../typesafe-rust-sdk" }
-# Pin for rustc 1.85 (box toolchain); newer idna needs 1.86+
+typesafe = { git = "https://github.com/tanishqnalloju/typesafe-rust-sdk" }
+# Pin for rustc 1.85 (MSRV); newer idna needs 1.86+
 url = "=2.5.4"
 idna = "=1.0.3"
 idna_adapter = "=1.2.0"
