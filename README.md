@@ -1,5 +1,7 @@
 # gbx
 
+[![CI](https://github.com/tanishqnalloju/gbx/actions/workflows/ci.yml/badge.svg)](https://github.com/tanishqnalloju/gbx/actions/workflows/ci.yml)
+
 **gbx** is a terminal coding-agent CLI and orchestration hub. It connects to coding agents (Codex, Claude Code, Grok) over the Agent Client Protocol (ACP), imports skills and plugin packs from several ecosystems, and runs your tasks through pluggable **harnesses** and **modes**, with typed policy decisions from **Jev** (TypeSafe System One).
 
 Use it interactively (`gbx`) or headless (`gbx -p "..."`). Backends stay upstream; gbx is the hub that routes and gates their work.
