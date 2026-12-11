@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-# verify-gbx.sh — continuous verification loop for gbx CLI vs this checkout.
+# verify-gbx.sh — verification checks for the gbx CLI against this checkout.
 # Exits non-zero with a machine-readable FAIL summary when checklist items miss.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-EVIDENCE_DIR="${EVIDENCE_DIR:-/workspace/gbx-verify-evidence}"
-if [[ ! -d "$(dirname "$EVIDENCE_DIR")" ]] && [[ ! -w "$(dirname "$EVIDENCE_DIR" 2>/dev/null || echo /)" ]]; then
-  EVIDENCE_DIR="$ROOT/target/verify-evidence"
-fi
+EVIDENCE_DIR="${EVIDENCE_DIR:-${TMPDIR:-/tmp}/gbx-verify-evidence}"
 mkdir -p "$EVIDENCE_DIR"
 STAMP="$(date +%Y%m%dT%H%M%S)"
 RUN_DIR="$EVIDENCE_DIR/run-$STAMP"

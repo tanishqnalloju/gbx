@@ -1873,6 +1873,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 [[package]]
 name = "typesafe"
 version = "0.1.0"
+source = "git+https://github.com/tanishqnalloju/typesafe-rust-sdk#c87c0b4e7354f921f821511bb6d12dcef837b22a"
 dependencies = [
  "idna",
  "idna_adapter",
